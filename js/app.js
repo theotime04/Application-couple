@@ -31,7 +31,8 @@
   let qmap = {};
   let view = 'deck';
   let current = null;     // question affichée
-  let lastKind = 'i';
+  let seqQ = [], seqI = []; // ordre commun aux deux partenaires
+  const COOL = 3; // questions du quotidien après un « Non » intime
   let invite = null;
   let pin = null;         // { mode, buf, first }
   let editing = null;     // id de la réponse en cours de modification
@@ -72,6 +73,22 @@
     (state.custom || []).forEach((c) => { const cat = CATS[c.cat] ? c.cat : 'so';
       questions.push({ id: 'x:' + c.id, cat, text: c.text, kind: CATS[cat].kind, level: CATS[cat].level, mine: !!c.mine }); });
     qmap = {}; questions.forEach((q) => { qmap[q.id] = q; });
+    buildOrder();
+  }
+
+  // Ordre des questions : le même pour les deux partenaires, car il ne dépend que du code du couple.
+  // Deux files (quotidien, intime) ; les propositions miroir donner / recevoir se suivent.
+  function buildOrder() {
+    const rank = (id) => hash(state.code + ':' + id);
+    const byRank = (a, b) => rank(a.id) - rank(b.id) || (a.id < b.id ? -1 : 1);
+    const custom = questions.filter((q) => q.id.startsWith('x:'));   // questions personnelles : en tête, par ordre d'ajout
+    const builtin = questions.filter((q) => !q.id.startsWith('x:'));
+    seqQ = custom.filter((q) => q.kind === 'q').concat(builtin.filter((q) => q.kind === 'q').sort(byRank));
+    const first = {}; (window.PAIRS || []).forEach((p) => { first[p[0]] = p[1]; });
+    const second = new Set(Object.values(first));
+    const units = builtin.filter((q) => q.kind === 'i' && !second.has(q.id)).sort(byRank);
+    seqI = custom.filter((q) => q.kind === 'i');
+    units.forEach((q) => { seqI.push(q); if (first[q.id] && qmap[first[q.id]]) seqI.push(qmap[first[q.id]]); });
   }
 
   async function refresh() {
@@ -89,20 +106,47 @@
   }
 
   function pick() {
-    const p = prefs(); const later = new Set(p.later); const max = unlockedLevel();
-    let pool = questions.filter((q) => state.answers[q.id] == null && (q.kind === 'q' || q.level <= max));
-    // Démarrage en douceur : rien d'intime avant d'avoir répondu à quelques questions du quotidien.
-    if (Object.keys(state.answers).length < SOFT_START) { const soft = pool.filter((q) => q.kind === 'q'); if (soft.length) pool = soft; }
-    const fresh = pool.filter((q) => !later.has(q.id));
-    const src = fresh.length ? fresh : pool;
-    if (!src.length) return null;
-    // Pile ou face entre quotidien et intime, puis tirage au hasard : la proportion reste 50/50.
-    const want = Math.random() < 0.5 ? 'q' : 'i';
-    let cands = src.filter((q) => q.kind === want);
-    if (!cands.length) cands = src;
-    const q = cands[Math.floor(Math.random() * cands.length)];
-    lastKind = q.kind;
-    return Object.assign({ fromLater: !fresh.length }, q);
+    const p = prefs(); const later = new Set(p.later);
+    const open = (q) => q && state.answers[q.id] == null;
+    const next = (seq, withLater) => seq.find((q) => open(q) && (withLater || !later.has(q.id))) || null;
+    const give = (q, fromLater) => (q ? Object.assign({ fromLater: !!fromLater }, q) : null);
+    let nq = next(seqQ), ni = next(seqI);
+    if (!nq && !ni) return give(next(seqQ, true) || next(seqI, true), true); // il ne reste que les questions mises de côté
+    // 1. Démarrage en douceur : rien d'intime avant quelques questions du quotidien.
+    if (Object.keys(state.answers).length < SOFT_START && nq) return give(nq);
+    // 2. Le miroir (donner / recevoir) de la question précédente arrive juste après elle.
+    const mirror = p.lastId && qmap[PAIR[p.lastId]];
+    if (open(mirror) && !later.has(mirror.id)) return give(mirror);
+    // 3. Après un « Non » ou « Plutôt non » intime : quelques questions du quotidien avant de reprendre.
+    if (p.cool > 0 && nq) return give(nq);
+    // 4. Sinon, on alterne quotidien et intime : la proportion reste 50/50.
+    const want = p.lastKind === 'q' ? 'i' : 'q';
+    return give(want === 'i' ? (ni || nq) : (nq || ni));
+  }
+  // Mémorise où on en est après une réponse donnée sur la page des questions.
+  function track(q, v) {
+    const p = prefs(); let cool = p.cool || 0;
+    if (q.kind === 'i' && v != null && v <= 2) cool = COOL;
+    else if (q.kind === 'i' && PAIR[q.id] && p.lastId === PAIR[q.id]) cool = Math.max(cool, 2); // deux intimes d'affilée : deux du quotidien ensuite
+    else if (q.kind === 'q' && cool > 0) cool--;
+    setPrefs({ lastId: q.id, lastKind: q.kind, cool });
+  }
+  // Annonce les matchs apparus depuis la dernière fois, y compris ceux déclenchés par l'autre.
+  function announceNew() {
+    const p = prefs(); const keys = state.matches.map((m) => m.key || m.q);
+    if (!p.announced) { setPrefs({ announced: keys }); return; }
+    const known = new Set(p.announced); const fresh = state.matches.filter((m) => !known.has(m.key || m.q) && qmap[m.q]);
+    if (!fresh.length) return;
+    setPrefs({ announced: keys });
+    if (!document.querySelector('.overlay')) celebrate(fresh[0].q, fresh.length);
+  }
+  async function sync() {
+    if (document.hidden || !session || !state || pin || !state.me) return;
+    try {
+      await refresh(); announceNew();
+      if ((view === 'matches' && !openThread) || view === 'progress') { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      else { const t = document.querySelector('.tabs'); if (t) t.outerHTML = shellTabs(); }
+    } catch (e) {}
   }
 
   const unseenCount = () => { const seen = new Set(prefs().seen); return state.matches.filter((m) => !seen.has(m.q)).length; };
@@ -534,12 +578,12 @@
       state.answers[qid] = v;
       if (note) state.notes[qid] = note; else delete state.notes[qid];
       setPrefs({ later: prefs().later.filter((x) => x !== qid) });
-      if (view === 'deck') current = null;
+      if (view === 'deck') { if (qmap[qid]) track(qmap[qid], v); current = null; }
       editing = null; render();
       try {
         await api().setAnswer(session, qid, v, note);
         await refresh();
-        if (state.matches.some((m) => m.q === qid) && !before.has(qid)) celebrate(qid);
+        announceNew();
         if (view !== 'deck') render(); else document.querySelector('.tabs') && (document.querySelector('.tabs').outerHTML = shellTabs());
       } catch (e) { toast(e.message); }
     },
@@ -557,7 +601,7 @@
     later() {
       if (!current) return;
       const l = prefs().later.filter((x) => x !== current.id); l.push(current.id);
-      setPrefs({ later: l }); current = null; render();
+      setPrefs({ later: l, lastId: null, lastKind: current.kind }); current = null; render();
     },
     edit(el) { editing = el.dataset.q; viewAnswers(); },
     async clear(el) {
@@ -648,17 +692,16 @@
   };
 
   // Animation de match : les deux cercles se rejoignent.
-  function celebrate(qid) {
+  function celebrate(qid, count) {
     const q = qmap[qid]; if (!q) return;
-    const o = document.createElement('div'); o.className = 'overlay'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Nouveau match');
-    o.innerHTML = `<div class="ovbox"><div class="rings big" aria-hidden="true"><span></span><span></span></div>
-      <h2>C'est un match</h2><p class="dq">${esc(q.text)}</p>
-      <button class="btn" data-go="1">Voir le match</button><button class="btn quiet" data-go="0">Continuer les questions</button></div>`;
-    o.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-go]'); if (!b && e.target !== o) return;
-      o.remove(); if (b && b.dataset.go === '1') { view = 'matches'; render(); }
-    });
-    document.body.appendChild(o); const first = o.querySelector('button'); if (first) first.focus();
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    // Bandeau animé en haut de l'écran : il n'interrompt pas les réponses et s'efface seul.
+    const o = document.createElement('button'); o.className = 'overlay'; o.setAttribute('aria-label', 'Nouveau match, voir les matchs');
+    o.innerHTML = `<span class="rings big" aria-hidden="true"><span></span><span></span></span>
+      <span class="ovtext"><b>${count > 1 ? count + ' nouveaux matchs' : "C'est un match"}</b><span class="dq">${esc(q.text)}</span></span>`;
+    o.addEventListener('click', () => { o.remove(); view = 'matches'; render(); });
+    document.body.appendChild(o);
+    setTimeout(() => o.remove(), 4200);
   }
   const b64 = (buf) => btoa(String.fromCharCode.apply(null, new Uint8Array(buf)));
   const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
@@ -709,17 +752,15 @@
     const btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
     forms[f.dataset.form](f).catch((err) => toast(err.message || 'Une erreur est survenue')).finally(() => { if (btn) btn.disabled = false; });
   });
-  document.addEventListener('visibilitychange', async () => {
-    if (document.hidden || !session || !state || pin) return;
-    try { await refresh(); if (view === 'matches' || view === 'progress') render(); else if (view === 'deck') { const t = document.querySelector('.tabs'); if (t) t.outerHTML = shellTabs(); } } catch (e) {}
-  });
+  document.addEventListener('visibilitychange', sync);
+  setInterval(sync, 25000);
 
   /* ---------- démarrage ---------- */
   async function start() {
     const params = new URLSearchParams(location.search);
     try {
       if (session) {
-        await refresh(); history.replaceState(null, '', location.pathname); return render();
+        await refresh(); history.replaceState(null, '', location.pathname); render(); announceNew(); return;
       }
       if (API.configured && params.get('k')) return await enter({ mode: 'remote', token: params.get('k') });
       if (API.configured && params.get('c')) {

@@ -13,7 +13,7 @@ Une web app à deux : chacun répond de son côté à des propositions (quotidie
 - Déverrouillage par empreinte ou visage (en plus du code PIN), suppression de ses données
 - Un « Non » ou « Plutôt non » n'est jamais révélé
 - Page d'accueil qui explique la démarche à la personne invitée, avec un mot personnel modifiable
-- Questions tirées au hasard (les 10 premières ne sont jamais intimes), bouton « Plus tard », réponses modifiables, questions personnalisées, progression, code PIN, installable sur téléphone
+- Même ordre de questions pour les deux partenaires (les 10 premières ne sont jamais intimes, les miroirs donner / recevoir se suivent, trois questions du quotidien après un « Non » intime), bouton « Plus tard », réponses modifiables, questions personnalisées, progression, code PIN, installable sur téléphone
 
 ## Mise en route (10 minutes)
 

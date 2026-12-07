@@ -1,5 +1,5 @@
 /* Réseau d'abord, cache en secours : l'appli reste à jour et s'ouvre hors ligne. */
-const CACHE = 'entre-nous-v5';
+const CACHE = 'entre-nous-v6';
 const SHELL = ['./', 'index.html', 'css/style.css', 'config.js', 'js/questions.js', 'js/api.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
