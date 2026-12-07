@@ -10,10 +10,12 @@
   const UNLOCK = 15; // réponses nécessaires pour ouvrir le niveau suivant (mode progressif)
   const PIN_KEY = 'duo.pin';
   const DEFAULT_WELCOME =
-    "Je t'ai préparé quelque chose pour nous deux.\n\n" +
-    "J'aimerais qu'on se découvre encore un peu plus, dans les petites choses du quotidien comme dans notre intimité, sans gêne et sans pression.\n\n" +
-    "Il n'y a rien à réussir et aucune bonne réponse : seulement tes envies, les miennes, et ce que nous avons en commun. " +
-    "Réponds à ton rythme, quand tu en as envie. Ce qui ne te dit rien restera à toi.";
+    "Mon amour,\n\n" +
+    "J'ai préparé ce petit espace rien que pour nous deux.\n\n" +
+    "L'idée est simple : j'aimerais qu'on se découvre encore un peu plus. Dans les petites choses du quotidien, nos envies de sorties, nos projets, et aussi dans notre intimité. Il y a parfois des choses qu'on n'ose pas dire, ou qu'on ne pense tout simplement pas à se demander.\n\n" +
+    "Ici, il n'y a rien à réussir et aucune bonne réponse. Tu réponds de ton côté, je réponds du mien, et on ne voit que ce qui nous fait envie à tous les deux. Ce qui ne te dit rien reste à toi : je ne le saurai jamais, et c'est très bien comme ça.\n\n" +
+    "Prends ton temps, réponds quand tu en as envie, passe ce qui ne t'inspire pas. Ce n'est ni un test ni une liste de demandes : juste une façon de plus de prendre soin de nous.\n\n" +
+    "Je t'aime.";
 
   let session = API.session();
   let state = null;       // données renvoyées par le serveur
@@ -157,9 +159,7 @@
       <form class="stack" data-form="${local ? 'createLocal' : 'create'}">
         <div><label for="n1">Ton prénom</label><input id="n1" name="name" type="text" maxlength="40" autocomplete="given-name" required></div>
         ${local ? `<div><label for="n2">Le prénom de ta moitié</label><input id="n2" name="partner" type="text" maxlength="40" required></div>` : ''}
-        <div><label for="w">Ton mot d'accueil pour ta moitié</label>
-          <textarea id="w" name="welcome" maxlength="2000">${esc(DEFAULT_WELCOME)}</textarea>
-          <p class="small muted" style="margin-top:6px">C'est la première chose qu'elle lira en ouvrant ton invitation. Tu peux le modifier librement.</p></div>
+        <p class="small muted">Un mot d'accueil est déjà écrit pour ta moitié : elle le lira en ouvrant ton invitation. Tu pourras le relire ou le retoucher dans les réglages.</p>
         <button class="btn" type="submit">Continuer</button>
         <button class="btn quiet" type="button" data-act="go" data-v="landing">Retour</button>
       </form></main>`;
@@ -478,8 +478,8 @@
   }
 
   const forms = {
-    async create(f) { const r = await API.remote.createCouple(f.name.value, f.welcome.value); await enter({ mode: 'remote', token: r.token }, 'share'); },
-    async createLocal(f) { await API.local.createCouple(f.name.value.trim(), f.welcome.value, f.partner.value.trim()); await enter({ mode: 'local', token: 0 }); },
+    async create(f) { const r = await API.remote.createCouple(f.name.value, DEFAULT_WELCOME); await enter({ mode: 'remote', token: r.token }, 'share'); },
+    async createLocal(f) { await API.local.createCouple(f.name.value.trim(), DEFAULT_WELCOME, f.partner.value.trim()); await enter({ mode: 'local', token: 0 }); },
     async code(f) {
       const code = f.code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
       const inv = await API.remote.getInvite(code);
