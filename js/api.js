@@ -1,4 +1,22 @@
 /* Accès aux données : Supabase (deux téléphones) ou essai local (un seul appareil). */
+
+/* Profil de test : ouvrir le site avec ?profil=a puis, dans un autre onglet, ?profil=b
+   donne deux sessions indépendantes dans le même navigateur (le stockage local est cloisonné par onglet). */
+(function () {
+  let ns = null;
+  try {
+    const m = location.search.match(/[?&]profil=([a-z0-9]{1,12})/i);
+    ns = m ? m[1].toLowerCase() : sessionStorage.getItem('duo.ns');
+    if (m) sessionStorage.setItem('duo.ns', ns);
+  } catch (e) {}
+  if (!ns) return;
+  const P = Storage.prototype; const get = P.getItem, set = P.setItem, del = P.removeItem;
+  const key = (st, k) => (st === window.localStorage ? 'profil:' + ns + ':' + k : k);
+  P.getItem = function (k) { return get.call(this, key(this, k)); };
+  P.setItem = function (k, v) { return set.call(this, key(this, k), v); };
+  P.removeItem = function (k) { return del.call(this, key(this, k)); };
+  window.DUO_PROFIL = ns;
+})();
 (function () {
   const cfg = window.APP_CONFIG || {};
   const SESSION_KEY = 'duo.session';
