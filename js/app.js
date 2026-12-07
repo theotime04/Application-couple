@@ -8,6 +8,7 @@
   const STYLE = window.CAT_STYLE || {};
   const BIO_KEY = 'duo.bio';
   let tonight = null;     // match tiré au sort pour « Ce soir »
+  let openMatch = null;   // match déplié dans la liste
   let openThread = null;  // discussion ouverte
   let stick = null;       // discussion ouverte depuis « Messages non lus »
   let confirmDel = false;
@@ -151,7 +152,7 @@
     setPrefs({ lastUnread: total });
     if (total <= last || document.querySelector('.overlay')) return;
     const m = state.matches.find((x) => unreadOf(x) && qmap[x.q]); if (!m) return;
-    banner(`Nouveau message de ${state.partner.name}`, qmap[m.q].text, () => { openThread = m.key; view = 'matches'; render(); });
+    banner(`Nouveau message de ${state.partner.name}`, qmap[m.q].text, () => { openThread = m.key; openMatch = m.key; stick = m.key; view = 'matches'; render(); });
   }
   async function sync() {
     if (document.hidden || !session || !state || pin || !state.me) return;
@@ -394,8 +395,23 @@
   function matchHTML(m, isNew, i) {
     const q = qmap[m.q]; if (!q) return '';
     const p = esc(state.partner.name); const opened = prefs().opened || []; const open = openThread === m.key;
+    // Ligne compacte : le détail s'ouvre au toucher.
+    if (openMatch !== m.key && !open) {
+      const z = st(q.cat); const flags = [];
+      if (unreadOf(m)) flags.push('<span class="new-dot" title="Message non lu"></span>');
+      else if (isNew) flags.push('<span class="new-dot" title="Nouveau"></span>');
+      if (m.note && !opened.includes(m.key)) flags.push('<span class="flag" title="Un mot t\'attend">✉</span>');
+      if (m.pin_mine || m.pin_theirs) flags.push(`<span class="flag" title="Épinglé">${m.pin_mine && m.pin_theirs ? '★★' : '★'}</span>`);
+      if (m.msgs && m.msgs.length) flags.push(`<span class="flag" title="Messages">${m.msgs.length} msg</span>`);
+      return `<button class="mrow ${m.done_at ? 'done' : ''}" data-act="openmatch" data-k="${esc(m.key)}" aria-expanded="false" style="border-left-color:${z.fg}">
+        <span class="mrow-ico" style="background:${z.bg};color:${z.fg}">${pictoHTML(q.cat)}</span>
+        <span class="mrow-txt">${esc(q.text)}${flags.length ? `<span class="mrow-flags">${flags.join('')}</span>` : ''}</span>
+        <span class="mrow-lv"><i class="v${m.mine}" title="Toi : ${LABELS[m.mine]}"></i><i class="v${m.theirs}" title="${p} : ${LABELS[m.theirs]}"></i></span>
+      </button>`;
+    }
     return `<div class="card match billet ${i % 2 ? 'tilt-r' : 'tilt-l'} ${m.done_at ? 'done' : ''}" style="border-top-color:${st(q.cat).fg}">
-      ${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${isNew ? '<span class="new-dot" title="Nouveau"></span><span class="small muted"> nouveau</span>' : ''}
+      <div class="rowline"><div>${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${isNew ? '<span class="new-dot" title="Nouveau"></span><span class="small muted"> nouveau</span>' : ''}</div>
+        <button class="linkbtn" data-act="openmatch" data-k="${esc(m.key)}" aria-expanded="true" style="padding:0;min-height:36px">Replier</button></div>
       <div class="qtext">${esc(q.text)}</div>
       <div class="levels">
         <span class="chip v${m.mine}">Toi : ${LABELS[m.mine]}</span>
@@ -652,7 +668,7 @@
       try { await navigator.clipboard.writeText(url); toast('Lien personnel copié'); } catch (e) { toast(url); }
     },
     async switch() {
-      session.token = 1 - session.token; API.saveSession(session); openThread = null; tonight = null;
+      session.token = 1 - session.token; API.saveSession(session); openThread = null; openMatch = null; tonight = null;
       await refresh(); view = 'deck'; current = null; render();
       toast('Au tour de ' + state.me.name);
     },
@@ -683,9 +699,15 @@
       } catch (e) {}
       localStorage.removeItem('duo.push'); render(); toast('Notifications désactivées');
     },
+    openmatch(el) {
+      const k = el.dataset.k; const closing = openMatch === k || openThread === k;
+      openMatch = closing ? null : k; if (closing || openThread !== k) { openThread = null; }
+      const y = window.scrollY; viewMatches(); window.scrollTo(0, y);
+      if (!closing) { const c = document.querySelector('.match.billet'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' }); }
+    },
     thread(el) {
       const m = state.matches.find((x) => x.key === el.dataset.k);
-      openThread = openThread === el.dataset.k ? null : el.dataset.k;
+      openThread = openThread === el.dataset.k ? null : el.dataset.k; openMatch = el.dataset.k;
       stick = openThread && m && (unreadOf(m) || stick === m.key) ? m.key : null;
       const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
     opennote(el) { const o = prefs().opened || []; o.push(el.dataset.k); setPrefs({ opened: o }); const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
@@ -806,7 +828,7 @@
     async msg(f) {
       const key = f.key.value; await api().postMessage(session, key, f.body.value.trim());
       api().notify(session, 'message', key);
-      await refresh(); openThread = key; const y = window.scrollY; viewMatches(); window.scrollTo(0, y);
+      await refresh(); openThread = key; openMatch = key; const y = window.scrollY; viewMatches(); window.scrollTo(0, y);
     },
     async restore(f) {
       const m = f.link.value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
