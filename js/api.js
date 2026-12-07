@@ -26,6 +26,7 @@
     return text ? JSON.parse(text) : null;
   }
 
+  const fnUrl = () => cfg.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/notify';
   const remote = {
     createCouple: (name, welcome) => rpc('create_couple', { p_name: name, p_welcome: welcome }),
     getInvite: (code) => rpc('get_invite', { p_code: code }),
@@ -37,7 +38,14 @@
     setWelcome: (s, text) => rpc('set_welcome', { p_token: s.token, p_text: text }),
     setMatchFlag: (s, key, flag, on) => rpc('set_match_flag', { p_token: s.token, p_key: key, p_flag: flag, p_on: on }),
     postMessage: (s, key, body) => rpc('post_message', { p_token: s.token, p_key: key, p_body: body }),
-    deleteMe: (s) => rpc('delete_me', { p_token: s.token })
+    deleteMe: (s) => rpc('delete_me', { p_token: s.token }),
+    savePushSub: (s, sub) => rpc('save_push_sub', { p_token: s.token, p_endpoint: sub.endpoint, p_p256dh: sub.keys.p256dh, p_auth: sub.keys.auth }),
+    deletePushSub: (s, endpoint) => rpc('delete_push_sub', { p_token: s.token, p_endpoint: endpoint }),
+    // Fonction Edge « notify » : clé publique d'abonnement, puis demandes d'envoi au partenaire.
+    async pushKey() { const r = await fetch(fnUrl(), { headers: { apikey: cfg.SUPABASE_KEY } }); const j = await r.json(); if (!j.publicKey) throw new Error('Notifications indisponibles'); return j.publicKey; },
+    notify(s, kind, key) {
+      return fetch(fnUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_KEY }, body: JSON.stringify({ token: s.token, kind, key }) }).catch(() => {});
+    }
   };
 
   /* Essai local : les deux partenaires partagent le même appareil. */
@@ -96,7 +104,8 @@
       writeJSON(LOCAL_KEY, d);
     },
     async postMessage(s, key, body) { const d = db(); metaOf(d, key).msgs.push({ a: s.token, body, at: new Date().toISOString() }); writeJSON(LOCAL_KEY, d); },
-    async deleteMe() { localStorage.removeItem(LOCAL_KEY); }
+    async deleteMe() { localStorage.removeItem(LOCAL_KEY); },
+    notify() { return Promise.resolve(); }
   };
 
   window.API = {
