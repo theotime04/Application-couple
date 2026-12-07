@@ -262,6 +262,198 @@ i426|i4|m|Aimerais-tu me faire attendre le plus longtemps possible avant de me l
 i427|i4||Est-ce que tu aimerais essayer un petit jouet conçu pour cette zone plus secrète ?|Plug anal : petite taille, base évasée, beaucoup de lubrifiant, sans jamais forcer.
 i428|i4||Aimerais-tu que je te bande les yeux et que je t'attache, pour ne plus rien contrôler ?|Yeux bandés et poignets liés à la fois : s'abandonner complètement, avec un mot pour tout arrêter.
 i429|i4|m|Aimerais-tu me bander les yeux et m'attacher, pour que je ne contrôle plus rien ?|Bander les yeux de l'autre et l'attacher ; rester attentif à chacune de ses réactions.
+so29|so||Aimerais-tu qu'on prenne un cours de cuisine tous les deux ?|Un atelier d'une soirée : sushis, pâtisserie ou cuisine italienne, et on refait la recette à la maison.
+so30|so||Est-ce que ça te plairait qu'on passe une soirée dans un bar à jeux ?|On découvre trois jeux, on se chamaille gentiment, et le perdant offre le verre.
+so31|so|s|Je te donne juste une heure et une adresse. Tu arrives, et je t'attends déjà à une table, comme à un premier rendez-vous. Tu viens ?|Se donner rendez-vous dehors, au lieu de partir ensemble de la maison.
+so32|so||Aimerais-tu qu'on fasse une balade à vélo avec un pique-nique dans le panier ?|Une demi-journée sur une voie verte, sans chrono, avec une vraie pause au bord de l'eau.
+so33|so||Est-ce que tu aimerais qu'on aille voir un match ou une compétition ensemble ?|L'ambiance d'un stade ou d'une salle, même si l'un de nous n'y connaît rien.
+c_so34|so|c|Un dimanche libre, plutôt…|Une grande balade dehors|Un musée ou une expo, puis un café
+so35|so||Aimerais-tu qu'on parte un jour voir des aurores boréales ?|Un voyage d'hiver dans le Grand Nord : on met de côté, et on choisit la saison ensemble.
+so36|so||Est-ce que ça te tenterait qu'on essaie une activité à sensations ensemble ?|Parapente, via ferrata, saut ou karting : celui qui a le plus peur choisit.
+so37|so||Aimerais-tu me faire visiter les lieux de ton enfance ?|Ta rue, ton école, l'endroit où tu jouais : une journée pour me raconter.
+so38|so|m|Aimerais-tu que je t'emmène sur les lieux de mon enfance ?|Ma rue, mon école, l'endroit où je jouais : une journée pour te raconter.
+so39|so||Est-ce que tu aimerais qu'on passe une nuit à la belle étoile ?|Deux duvets, une couverture, un endroit dégagé un soir d'été.
+so40|so||Aimerais-tu qu'on s'offre un très bon restaurant une fois par an, pour marquer le coup ?|Une table dont on rêve, réservée longtemps à l'avance.
+so41|so|s ks|On ouvre une carte, tu fermes les yeux et tu poses le doigt quelque part à moins de deux heures d'ici. On y va samedi. Partant(e) ?|Une destination tirée au hasard pour une journée d'exploration.
+so42|so||Est-ce que ça te plairait qu'on aille au cinéma en pleine semaine, comme à un rendez-vous ?|La dernière séance, du pop-corn, et on rentre à pied en refaisant le film.
+so43|so||Aimerais-tu qu'on apprenne à danser ensemble pour de bon ?|Dix cours de rock, de salsa ou de tango : de quoi oser sur une piste.
+so44|so||Est-ce que tu aimerais qu'on fasse un voyage en train, pour le plaisir du trajet ?|Un train de nuit ou une belle ligne : on regarde défiler le paysage.
+c_so45|so|c|Pour fêter un anniversaire de couple, plutôt…|Un week-end ailleurs|Une très belle soirée ici
+so46|so|k+|Aimerais-tu qu'on parte camper en famille ?|Deux nuits sous la tente : un souvenir pour eux comme pour nous.
+so47|so|hD|Est-ce que tu aimerais qu'on prépare ensemble, à distance, le programme de nos prochaines retrouvailles ?|Chacun propose deux idées par appel, et on vote.
+so48|so||Aimerais-tu qu'on aille écouter de la musique dans un petit lieu ?|Un club de jazz, un bar-concert, un artiste qu'on ne connaît pas.
+so49|so||Est-ce que ça te plairait qu'on fasse une dégustation ensemble ?|Vins, fromages, chocolats ou cafés : on apprend, on compare, on rit.
+so50|so||Aimerais-tu qu'on parte un week-end à la montagne en hiver ?|Raquettes le jour, bain chaud et raclette le soir.
+so51|so||Est-ce que tu aimerais qu'on tienne ensemble un carnet de nos sorties ?|Un ticket collé, trois lignes, une note : notre guide personnel.
+so52|so||Aimerais-tu qu'on parte une fois par an avec nos amis proches ?|Une grande maison, un week-end rituel, toujours la même bande.
+
+ma28|ma|hE|Aimerais-tu qu'on prenne le petit-déjeuner ensemble le week-end, sans se presser ?|À table, pas debout : du pain frais, de la musique, et du temps.
+ma29|ma|hE|Est-ce que ça te plairait qu'on écoute un podcast ou un livre audio ensemble ?|Un épisode le soir, lumières basses, puis on en parle.
+ma30|ma|hE|Aimerais-tu qu'on fasse un peu de sport à la maison tous les deux ?|Vingt minutes de yoga ou de renforcement, deux fois par semaine.
+ma31|ma|hE !|Aimerais-tu qu'on parle de nos rythmes de sommeil, pour mieux dormir ensemble ?|Heure du coucher, réveil, ronflements, couette : chacun dit ce qui le gêne.
+ma32|ma|hE|Est-ce que tu aimerais qu'on prépare les repas de la semaine ensemble le dimanche ?|Deux heures de cuisine en musique, et des soirs de semaine plus légers.
+ma33|ma|hE|Aimerais-tu qu'on ait un soir par semaine où personne ne cuisine ?|On commande ou on pioche dans le frigo : aucune vaisselle, aucun débat.
+c_ma34|ma|c hE|Le ménage, plutôt…|Un peu chaque jour|Un grand coup le week-end, à deux et en musique
+ma35|ma|hE|Est-ce que ça te plairait qu'on joue ensemble le soir, à un jeu vidéo ou à un jeu de société ?|Une partie en équipe, plutôt qu'un écran chacun.
+ma36|ma|hE|Aimerais-tu qu'on se laisse des petits mots cachés dans la maison ?|Dans une poche, sur le miroir, dans la boîte à thé.
+ma37|ma|hE|Aimerais-tu que je m'occupe entièrement d'une corvée que tu détestes ?|Être déchargé(e) d'une tâche précise, pour de bon.
+ma38|ma|m hE|Aimerais-tu prendre entièrement en charge une corvée que je déteste ?|Décharger l'autre d'une tâche précise, pour de bon.
+ma39|ma|hE|Est-ce que tu aimerais qu'on tienne un calendrier partagé pour mieux s'organiser ?|Rendez-vous, sorties, soirées à soi : tout au même endroit.
+ma40|ma|hE|Aimerais-tu qu'on lise côte à côte le soir, chacun dans son livre ?|Une demi-heure de calme partagé avant d'éteindre.
+ma41|ma|hE !|Aimerais-tu qu'on se dise ce qui nous agace au quotidien, avec humour ?|Chacun a droit à trois petites choses, et l'autre n'a pas le droit de se vexer.
+ma42|ma|hE|Est-ce que ça te ferait plaisir qu'on ait un projet à s'occuper ensemble à la maison ?|Un animal, un meuble à retaper, un coin de jardin : quelque chose qui dépend de nous deux.
+ma43|ma|hE|Aimerais-tu qu'on se lève plus tôt un jour par semaine pour un moment à deux avant le travail ?|Une demi-heure volée au matin : café, balade ou câlin.
+ma44|ma|hX|Aimerais-tu qu'on ait chacun un tiroir à soi chez l'autre ?|Quelques affaires qui restent, pour ne plus préparer de sac.
+ma45|ma|hD|Aimerais-tu qu'on regarde le même film en même temps, chacun de son côté ?|On lance à la même seconde, et on commente par message.
+ma46|ma|hD|Est-ce que tu aimerais qu'on s'envoie une photo de notre journée chaque soir ?|Une seule image : ce qu'on a vu de beau, de drôle ou de raté.
+ma47|ma|hE|Aimerais-tu qu'on fête les petites victoires à la maison ?|Une bonne nouvelle, et on sort un dessert ou une bouteille, même un mardi.
+
+co32|co||Aimerais-tu que je pose mon téléphone et que je te regarde vraiment quand tu me parles ?|Recevoir toute l'attention de l'autre pendant une conversation.
+co33|co|m|Aimerais-tu poser ton téléphone et me regarder vraiment quand je te parle ?|Donner toute son attention à l'autre pendant une conversation.
+co34|co||Est-ce que tu aimerais qu'on se pose une grande question par semaine ?|« De quoi es-tu le plus fier ? », « Qu'est-ce qui te manque ? » : une seule, et on prend le temps.
+co35|co||Aimerais-tu que je te dise plus souvent merci pour ce que tu fais ?|Entendre que tes gestes du quotidien sont vus et appréciés.
+co36|co|m|Aimerais-tu me dire plus souvent merci pour ce que je fais ?|Dire à l'autre que ses gestes du quotidien sont vus et appréciés.
+co37|co|!|Aimerais-tu qu'on parle de nos ex et de notre passé, sans tabou ?|Ce que chacun veut savoir, et ce qu'il préfère ne pas savoir.
+co38|co||Est-ce que tu aimerais qu'on ait un geste secret qui veut dire « j'ai besoin de toi » ?|Une pression de la main, un mot codé : compris sans explication.
+co39|co||Aimerais-tu que je vienne te chercher à l'improviste, juste pour faire le trajet avec toi ?|Recevoir une visite surprise à la sortie du travail ou de la gare.
+co40|co|m|Aimerais-tu venir me chercher à l'improviste, juste pour faire le trajet avec moi ?|Faire une visite surprise à l'autre.
+c_co41|co|c|Quand ça ne va pas, plutôt…|Qu'on me laisse un peu seul(e), puis qu'on en parle|Qu'on reste près de moi, même en silence
+co42|co||Aimerais-tu qu'on se dise ce qu'on admire chez l'autre ?|Trois qualités chacun, avec un exemple précis.
+co43|co|!|Est-ce que tu aimerais qu'on parle de ce que chacun attend de l'autre dans les moments difficiles ?|Coup dur, deuil, maladie : dire d'avance comment on aime être soutenu.
+co44|co||Aimerais-tu qu'on rie davantage ensemble ?|Un spectacle d'humour, une série idiote, nos vieilles blagues : on se le prescrit.
+co45|co||Aimerais-tu que je te présente davantage à mes amis et à mes collègues ?|Être invité(e) dans l'autre monde de ton ou ta partenaire.
+co46|co|m|Aimerais-tu me présenter davantage à tes amis et à tes collègues ?|Inviter l'autre dans ton autre monde.
+co47|co|!|Aimerais-tu qu'on parle d'argent plus sereinement ?|Ce que l'argent représente pour chacun : sécurité, liberté, plaisir.
+co48|co||Est-ce que tu aimerais qu'on se réserve dix minutes chaque soir pour se raconter notre journée ?|Le meilleur moment, le pire, et une chose drôle.
+co49|co||Aimerais-tu que je remarque davantage quand tu fais un effort ?|Entendre « j'ai vu ce que tu as fait ».
+co50|co|a3|Est-ce que tu aimerais qu'on se réécrive des vœux, rien que pour nous ?|Quelques lignes chacun sur ce qu'on se promet pour les années à venir.
+co51|co|a1|Aimerais-tu qu'on se dise ce qu'on espère de cette histoire ?|Sans pression : là où chacun se voit dans un an.
+co52|co|hE|Aimerais-tu que je t'apporte un café ou un thé au lit le matin ?|Recevoir une petite attention au réveil.
+co53|co|m hE|Aimerais-tu m'apporter un café ou un thé au lit le matin ?|Offrir une petite attention au réveil.
+
+en23|en|kb|Aimerais-tu qu'on se dise honnêtement comment chacun vit l'arrivée du bébé ?|La fatigue, la joie, ce qui manque : sans se comparer.
+en24|en|kb !|Est-ce que tu aimerais qu'on parle de la place qui reste pour notre couple depuis la naissance ?|Ce qui a changé, ce qu'on veut retrouver, et par quoi commencer.
+en25|en|kb kp|Aimerais-tu que je gère seul(e) le matin un jour par semaine, pour que tu partes tranquille ?|Recevoir un matin sans course : l'autre s'occupe du réveil, du biberon et de l'habillage.
+en26|en|m kb kp|Aimerais-tu gérer seul(e) le matin un jour par semaine, pour que je parte tranquille ?|Offrir à l'autre un matin sans course.
+en27|en|kb kp|Est-ce que ça te plairait qu'on sorte tous les trois sans but, juste pour marcher ?|Poussette ou porte-bébé, un café à emporter, et on parle.
+en28|en|kp|Aimerais-tu qu'on instaure une soirée pyjama et film en famille le vendredi ?|Un dessin animé, des coussins par terre, et tout le monde au lit ensuite.
+en29|en|kp ke|Est-ce que tu aimerais qu'on cuisine avec les enfants une fois par semaine ?|Une pizza ou des cookies : c'est long, salissant, et ils adorent.
+en30|en|ke|Aimerais-tu qu'on lance un projet de famille pour l'année ?|Une cabane, un potager, un voyage à préparer ensemble.
+en31|en|ke ka|Est-ce que tu aimerais qu'on dîne en famille sans écran, presque tous les soirs ?|Téléphones dans la corbeille, y compris les nôtres.
+en32|en|ka|Aimerais-tu qu'on propose à notre ado une sortie rien qu'avec l'un de nous ?|Un concert, un match, un restaurant : un moment d'adulte à adulte.
+en33|en|ka !|Est-ce que tu aimerais qu'on parle de la façon d'aborder l'amour et la sexualité avec notre ado ?|Qui en parle, quand, et avec quels mots.
+en34|en|k+|Aimerais-tu qu'on fasse un point de parents une fois par mois ?|Ce qui marche, ce qui coince, et une chose à essayer.
+en35|en|k+ !|Aimerais-tu qu'on se dise ce qu'on ne veut pas reproduire de notre propre éducation ?|Chacun raconte ce qu'il garde et ce qu'il laisse de son enfance.
+en36|en|k+|Est-ce que tu aimerais qu'on échange des gardes avec d'autres parents ?|Un samedi chez eux, un samedi chez nous : une soirée libre pour chaque couple.
+en37|en|k+|Aimerais-tu qu'on tienne un carnet de famille ?|Les phrases drôles, les premières fois, une photo par mois.
+c_en38|en|c k+|Les vacances en famille, plutôt…|Un lieu où tout est prévu pour les enfants|Une maison à nous, à notre rythme
+en39|en|k+|Aimerais-tu que je te dise plus souvent que tu es un bon parent ?|Entendre de l'autre qu'on fait bien, même les jours difficiles.
+en40|en|m k+|Aimerais-tu me dire plus souvent que je suis un bon parent ?|Dire à l'autre qu'il fait bien, même les jours difficiles.
+
+i129|i1||Aimerais-tu que je te masse le cuir chevelu, les yeux fermés ?|Recevoir un massage de la tête, du front à la nuque.
+i130|i1|m|Aimerais-tu me masser le cuir chevelu, les yeux fermés ?|Donner un massage de la tête, du front à la nuque.
+i131|i1||Est-ce que tu aimerais qu'on s'embrasse plus souvent sans raison, au milieu de la journée ?|Un vrai baiser en passant, pas un bisou de routine.
+i132|i1||Aimerais-tu que je te prenne sur mes genoux pour t'embrasser ?|Être assis(e) sur l'autre, face à face, enlacés.
+i133|i1|m|Aimerais-tu venir t'asseoir sur mes genoux pour m'embrasser ?|S'asseoir sur l'autre, face à face, enlacés.
+i134|i1||Est-ce que tu aimerais qu'on se réveille l'un l'autre par des baisers ?|Dans le cou, sur l'épaule, avant même d'ouvrir les yeux.
+i135|i1||Aimerais-tu que je te sèche et t'enveloppe dans une serviette en sortant du bain ?|Être séché(e) et réchauffé(e) par l'autre.
+i136|i1|m|Aimerais-tu me sécher et m'envelopper dans une serviette en sortant du bain ?|Sécher et réchauffer l'autre.
+i137|i1|s|On s'allonge sous un plaid devant un film, et mes mains se promènent doucement sur toi sans rien demander. Tu aimerais ?|Des caresses tendres pendant une soirée canapé.
+i138|i1||Est-ce que tu aimerais qu'on s'endorme en se tenant la main ?|Le dernier geste de la journée, sans un mot.
+i139|i1||Aimerais-tu que je t'embrasse le long de la colonne vertébrale ?|Recevoir des baisers de la nuque au creux des reins.
+i140|i1|m|Aimerais-tu m'embrasser le long de la colonne vertébrale ?|Donner des baisers de la nuque au creux des reins.
+i141|i1||Est-ce que tu aimerais qu'on se dise ce qu'on trouve le plus beau dans le corps de l'autre ?|Une partie, un détail, une façon de bouger.
+i142|i1||Aimerais-tu que je t'écrive ce que j'aime dans ton corps ?|Recevoir un mot qui décrit ce que l'autre trouve désirable chez toi.
+i143|i1|m|Aimerais-tu m'écrire ce que tu aimes dans mon corps ?|Écrire à l'autre ce que tu trouves désirable chez lui.
+c_i144|i1|c|Après l'amour, plutôt…|Rester enlacés en silence|Parler et rire dans le noir
+i145|i1||Aimerais-tu qu'on se masse les mains, l'un après l'autre ?|Paumes, doigts, poignets : cinq minutes chacun.
+i146|i1||Est-ce que tu aimerais qu'on crée une liste de musiques rien que pour nos moments à deux ?|Dix morceaux chacun, à lancer quand on ferme la porte.
+i147|i1||Aimerais-tu que je te porte jusqu'au lit ?|Être soulevé(e) et emmené(e) dans les bras de l'autre.
+i148|i1||Est-ce que tu aimerais qu'on s'embrasse dehors, sans se soucier des regards ?|Sous la pluie, sur un quai, au milieu d'une rue.
+i149|i1|hD|Aimerais-tu qu'on s'envoie un message vocal tendre avant de dormir ?|Que la voix de l'autre soit la dernière chose entendue.
+i150|i1||Aimerais-tu que je te dise « j'ai envie de toi » plus souvent, même sans que cela aille plus loin ?|Entendre le désir de l'autre, juste pour le plaisir de le savoir.
+i151|i1|m|Aimerais-tu me dire « j'ai envie de toi » plus souvent, même sans que cela aille plus loin ?|Dire son désir à l'autre, sans rien attendre.
+
+i233|i2||Aimerais-tu que je t'embrasse dans le cou jusqu'à te faire frissonner ?|Recevoir des baisers appuyés et de légères morsures dans le cou.
+i234|i2|m|Aimerais-tu m'embrasser dans le cou jusqu'à me faire frissonner ?|Donner des baisers appuyés et de légères morsures dans le cou.
+i235|i2||Est-ce que tu aimerais qu'on se caresse longtemps par-dessus les vêtements, comme des adolescents ?|S'embrasser et se frôler sans se déshabiller.
+i236|i2||Aimerais-tu que je te masse les fesses et le bas du dos ?|Recevoir un massage appuyé des fesses, à l'huile.
+i237|i2|m|Aimerais-tu me masser les fesses et le bas du dos ?|Donner un massage appuyé des fesses, à l'huile.
+i238|i2|s|Je t'embrasse partout, lentement, sauf là où tu en as le plus envie, jusqu'à ce que tu me le demandes. Ça te tente ?|Faire monter le désir en évitant volontairement les zones les plus sensibles.
+i239|i2||Est-ce que tu aimerais qu'on fasse l'amour le matin, au réveil ?|Encore ensommeillés, sans se presser.
+i240|i2||Aimerais-tu être au-dessus et mener le rythme ?|Chevaucher l'autre, qui se laisse faire.
+i241|i2|m|Aimerais-tu que je sois au-dessus et que je mène le rythme ?|Être allongé(e) pendant que l'autre te chevauche.
+i242|i2||Est-ce que tu aimerais qu'on se frotte l'un contre l'autre, nus, sans aller plus loin ?|Peau contre peau, sexes en contact, sans pénétration.
+i243|i2||Aimerais-tu que je te mordille le lobe de l'oreille ?|Recevoir de petites morsures et un souffle chaud à l'oreille.
+i244|i2|m|Aimerais-tu me mordiller le lobe de l'oreille ?|Donner de petites morsures et un souffle chaud à l'oreille.
+i245|i2||Est-ce que tu aimerais qu'on fasse l'amour en se regardant dans les yeux ?|Face à face, lentement, sans détourner le regard.
+i246|i2||Aimerais-tu que je te tire doucement les cheveux pendant un baiser ?|Sentir une main ferme dans tes cheveux.
+i247|i2|m|Aimerais-tu me tirer doucement les cheveux pendant un baiser ?|Glisser une main ferme dans les cheveux de l'autre.
+i248|i2||Est-ce que ça te plairait un massage qui glisse peu à peu vers autre chose ?|Un massage complet qui devient de plus en plus intime.
+c_i249|i2|c|Pour se retrouver, plutôt…|Un moment prévu, qu'on attend toute la journée|Un moment spontané, quand l'envie vient
+i250|i2||Aimerais-tu que je te regarde te déshabiller, sans rien dire ?|Être regardé(e) avec désir.
+i251|i2|m|Aimerais-tu me regarder me déshabiller, sans rien dire ?|Regarder l'autre avec désir.
+i252|i2||Est-ce que tu aimerais qu'on fasse l'amour sur le canapé, sans attendre d'être au lit ?|Là où l'envie nous prend.
+i253|i2|s|Je glisse un mot dans ta poche le matin : « Ce soir, ne prévois rien. » Tu aimerais ?|Une invitation mystérieuse, qui fait monter l'attente toute la journée.
+i254|i2||Aimerais-tu que j'utilise une huile chauffante ou parfumée sur ta peau ?|Recevoir un massage sensuel avec une huile qui chauffe légèrement.
+i255|i2|m|Aimerais-tu utiliser une huile chauffante ou parfumée sur ma peau ?|Donner un massage sensuel avec une huile qui chauffe légèrement.
+i256|i2||Est-ce que tu aimerais qu'on se dise ce qui nous met dans l'ambiance, et ce qui nous la coupe ?|Trois choses chacun, pour mieux se comprendre.
+i257|i2|k+|Aimerais-tu qu'on profite d'une soirée sans enfants pour ne plus avoir à être discrets ?|Une maison vide : on peut enfin faire du bruit.
+i258|i2|hD|Aimerais-tu que je te décrive par message, en détail, nos prochaines retrouvailles ?|Recevoir un récit suggestif écrit rien que pour toi.
+
+i332|i3||Est-ce que tu aimerais qu'on se caresse en même temps, l'un l'autre, jusqu'au plaisir ?|Masturbation mutuelle, face à face ou côte à côte.
+i333|i3||Aimerais-tu que je t'accompagne jusqu'au plaisir avec ma main seulement ?|Être masturbé(e) par l'autre jusqu'à l'orgasme.
+i334|i3|m|Aimerais-tu m'accompagner jusqu'au plaisir avec ta main seulement ?|Masturber l'autre jusqu'à l'orgasme.
+i335|i3||Est-ce que tu aimerais qu'on fasse l'amour sur une table ou un plan de travail ?|À la bonne hauteur, dans la cuisine ou le bureau.
+i336|i3||Aimerais-tu que je t'agrippe plus fermement pendant l'amour ?|Sentir des mains fermes sur tes hanches ou tes fesses.
+i337|i3|m|Aimerais-tu m'agripper plus fermement pendant l'amour ?|Poser des mains fermes sur les hanches ou les fesses de l'autre.
+i338|i3|s|Tu rentres, je t'attends dans l'entrée et je ne te laisse même pas poser ton sac. Tu aimerais ?|Être accueilli(e) par une envie immédiate.
+i339|i3||Est-ce que tu aimerais qu'on fasse l'amour assis l'un sur l'autre, face à face ?|Enlacés, bouche contre bouche, en bougeant à peine.
+i340|i3||Aimerais-tu que je te laisse une marque discrète, là où personne ne la verra ?|Recevoir une morsure ou un suçon à un endroit caché.
+i341|i3|m|Aimerais-tu me laisser une marque discrète, là où personne ne la verra ?|Donner une morsure ou un suçon à un endroit caché.
+i342|i3||Est-ce que tu aimerais qu'on fasse parfois l'amour plus intensément, plus vite et plus fort ?|À se dire franchement, pour ajuster l'intensité à l'envie de chacun.
+i343|i3||Aimerais-tu qu'on joue avec le chaud et le froid pendant nos caresses les plus intimes ?|Un glaçon ou une gorgée de thé chaud en bouche pendant le sexe oral.
+i344|i3||Aimerais-tu que je te tienne les poignets pendant l'amour ?|Être maintenu(e) par les mains de l'autre, sans aucun lien.
+i345|i3|m|Aimerais-tu me tenir les poignets pendant l'amour ?|Maintenir l'autre avec tes mains, sans aucun lien.
+i346|i3||Est-ce que tu aimerais qu'on utilise de la nourriture pendant nos jeux ?|Chocolat fondu, chantilly ou miel, à déposer puis à goûter sur la peau.
+c_i347|i3|c|Un moment intense, plutôt…|Très tendre et très lent|Plus sauvage et plus brut
+i348|i3||Aimerais-tu que je porte, lors d'une sortie, un dessous choisi par toi, comme un secret entre nous ?|Savoir ce que l'autre porte sous ses vêtements, toute la soirée.
+i349|i3|m|Aimerais-tu porter, lors d'une sortie, un dessous choisi par moi, comme un secret entre nous ?|Porter ce que l'autre a choisi, toute la soirée.
+i350|i3||Est-ce que tu aimerais qu'on ajoute les caresses de la main pendant qu'on fait l'amour ?|Stimuler le clitoris ou le sexe de l'autre pendant la pénétration.
+i351|i3||Aimerais-tu qu'on fasse l'amour plusieurs fois dans la même nuit ?|Se rendormir, se réveiller, recommencer.
+i352|i3|s|On joue aux dés : un dé pour le geste, un dé pour l'endroit du corps. Tu lances ?|Un jeu de dés coquin, acheté ou fabriqué par nous.
+i353|i3||Aimerais-tu que je te masse cette zone très sensible, juste derrière ton sexe ?|Recevoir un massage du périnée, entre le sexe et les fesses.
+i354|i3|m|Aimerais-tu me masser cette zone très sensible, juste derrière mon sexe ?|Donner un massage du périnée, entre le sexe et les fesses.
+i355|i3||Est-ce que tu aimerais essayer un gel qui donne une sensation de chaud ou de froid ?|Un lubrifiant à effet, à tester d'abord sur une petite zone.
+i356|i3||Aimerais-tu que je te guide de ma voix pendant que tu te caresses ?|Te donner du plaisir en suivant ce que l'autre te dit.
+i357|i3|m|Aimerais-tu me guider de ta voix pendant que je me caresse ?|Dire à l'autre comment se donner du plaisir.
+i358|i3|k+|Aimerais-tu qu'on réserve une nuit d'hôtel sans enfants, uniquement pour nous retrouver ?|Une chambre, pas de réveil, personne derrière la porte.
+i359|i3|hD|Aimerais-tu qu'on s'envoie des messages vocaux très suggestifs ?|La voix de l'autre, à écouter au casque.
+
+i430|i4||Aimerais-tu que j'utilise un jouet en toi pendant que ma bouche s'occupe de toi ?|Recevoir en même temps un jouet intime et du sexe oral.
+i431|i4|m|Aimerais-tu utiliser un jouet en moi pendant que ta bouche s'occupe de moi ?|Donner en même temps un jouet intime et du sexe oral.
+i432|i4||Aimerais-tu aller jusqu'au bout sur mon corps ?|Jouir sur le ventre, la poitrine ou les fesses de l'autre.
+i433|i4|m|Aimerais-tu que j'aille jusqu'au bout sur ton corps ?|Que l'autre jouisse sur ton ventre, ta poitrine ou tes fesses.
+i434|i4||Aimerais-tu aller jusqu'au bout dans ma bouche ?|Jouir dans la bouche de l'autre ; avaler ou non reste son choix.
+i435|i4|m|Aimerais-tu que j'aille jusqu'au bout dans ta bouche ?|Que l'autre jouisse dans ta bouche ; avaler ou non reste ton choix.
+i436|i4||Est-ce que l'idée de faire l'amour dehors, dans un endroit isolé, t'attire ?|En pleine nature, loin des regards.
+i437|i4||Aimerais-tu que je t'attache et que je te donne du plaisir jusqu'à ce que tu demandes grâce ?|Être attaché(e) et amené(e) à plusieurs orgasmes d'affilée.
+i438|i4|m|Aimerais-tu m'attacher et me donner du plaisir jusqu'à ce que je demande grâce ?|Attacher l'autre et l'amener à plusieurs orgasmes d'affilée.
+i439|i4||Est-ce que tu aimerais qu'on écrive ensemble un scénario complet, puis qu'on le joue ?|Les rôles, le décor, le déroulé : on prépare tout, puis on s'y tient.
+i440|i4||Aimerais-tu porter un collier qui voudrait dire « ce soir, je t'appartiens » ?|Un jeu de soumission symbolique, le temps d'une soirée.
+i441|i4|m|Aimerais-tu que je porte un collier qui voudrait dire « ce soir, je t'appartiens » ?|Un jeu de domination symbolique, le temps d'une soirée.
+i442|i4||Est-ce que tu aimerais qu'on aille ensemble dans une boutique pour adultes ?|Regarder, poser des questions, et choisir quelque chose à deux.
+i443|i4||Est-ce que l'idée que je te regarde dans les bras de quelqu'un d'autre t'excite ?|Être regardé(e) par ton ou ta partenaire avec une autre personne. Un fantasme dont on peut seulement parler.
+i444|i4|m|Est-ce que l'idée de me regarder dans les bras de quelqu'un d'autre t'excite ?|Regarder ton ou ta partenaire avec une autre personne. Un fantasme dont on peut seulement parler.
+i445|i4||Est-ce que tu aimerais qu'on commence par un simple verre avec un homme qui nous plaît à tous les deux ?|Une première étape vers un trio : se rencontrer, sans aucune suite obligatoire.
+i446|i4||Est-ce que tu aimerais qu'on commence par un simple verre avec une femme qui nous plaît à tous les deux ?|Une première étape vers un trio : se rencontrer, sans aucune suite obligatoire.
+i447|i4||Est-ce que tu aimerais qu'on crée ensemble un profil de couple sur un site de rencontres, juste pour regarder ?|Parcourir les profils à deux et se dire ce qui nous attire.
+i448|i4||Aimerais-tu que je te donne une fessée plus appuyée, à la main ou avec un accessoire ?|Recevoir une vraie fessée ; martinet ou palette, en commençant doucement.
+i449|i4|m|Aimerais-tu me donner une fessée plus appuyée, à la main ou avec un accessoire ?|Donner une vraie fessée ; martinet ou palette, en commençant doucement.
+i450|i4||Est-ce que tu aimerais essayer la cire tiède d'une bougie de massage sur la peau ?|Uniquement une bougie prévue pour cela : elle fond à basse température.
+i451|i4||Aimerais-tu qu'on passe une nuit entière sans dormir, consacrée au plaisir ?|Sans réveil le lendemain.
+i452|i4||Aimerais-tu que je te prive de plaisir toute une soirée, pour te rendre fou ou folle d'envie ?|Être excité(e) sans avoir le droit de jouir, sur décision de l'autre.
+i453|i4|m|Aimerais-tu me priver de plaisir toute une soirée, pour me rendre fou ou folle d'envie ?|Exciter l'autre sans le laisser jouir, jusqu'à ce que tu le décides.
 `;
 
 /* Lecture du tableau ci-dessus. */

@@ -114,11 +114,19 @@
     seqQ = custom.filter((q) => q.kind === 'q').concat(builtin.filter((q) => q.kind === 'q').sort(byRank));
     const first = {}; (window.PAIRS || []).forEach((p) => { first[p[0]] = p[1]; });
     const second = new Set(Object.values(first));
-    const pool = builtin.filter((q) => q.kind === 'i' && !second.has(q.id)).sort(byRank);
-    // Montée en douceur : les premières questions intimes sont tendres, les plus osées n'arrivent qu'ensuite.
+    let pool = builtin.filter((q) => q.kind === 'i' && !second.has(q.id)).sort(byRank);
+    // Début de la file intime : une question tendre, puis une pratique à découvrir, et ainsi de suite,
+    // pour que ces pratiques arrivent diluées dans les cinquante premières questions.
+    // Ordre : yeux bandés, caresses avec des objets, plaisir avec la bouche, facesitting,
+    // une autre femme, un autre homme, jouet porté à la taille.
+    const FEATURED = ['i204', 'i206', 'i301', 'i401', 'i407', 'i406', 'i403'];
+    const feat = FEATURED.map((id) => pool.find((q) => q.id === id)).filter(Boolean);
+    pool = pool.filter((q) => !FEATURED.includes(q.id));
     const units = [];
-    const take = (n, max) => { for (let i = 0; i < pool.length && n > 0;) { if (pool[i].level <= max) { units.push(pool.splice(i, 1)[0]); n--; } else i++; } };
-    take(6, 1); take(6, 2); take(8, 3); pool.forEach((q) => units.push(q));
+    const take = (n, max) => { for (let k = 0; k < pool.length && n > 0;) { if (pool[k].level <= max) { units.push(pool.splice(k, 1)[0]); n--; } else k++; } };
+    feat.forEach((f, n) => { if (n < feat.length - 1) take(1, 1); units.push(f); });
+    // Ensuite, montée en douceur, puis tout le reste.
+    take(4, 2); take(6, 3); pool.forEach((q) => units.push(q));
     seqI = custom.filter((q) => q.kind === 'i');
     units.forEach((q) => { seqI.push(q); if (first[q.id] && qmap[first[q.id]]) seqI.push(qmap[first[q.id]]); });
   }
@@ -259,12 +267,8 @@
   const activeMatches = () => state.matches.filter((m) => qmap[m.q] && !m.done_at);
   const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
 
-  function explainHTML(creator, welcome) {
+  function explainBody() {
     return `
-      <div class="card rose">
-        <div class="letter">${esc(welcome || DEFAULT_WELCOME)}</div>
-        ${creator ? `<div class="letter-sign">${esc(creator)}</div>` : ''}
-      </div>
       <div>
         <h2>Comment ça marche</h2>
         <ol class="steps">
@@ -282,6 +286,13 @@
         <h3>Tu restes libre</h3>
         <p style="margin-top:8px">Tu peux mettre une question de côté, t'arrêter quand tu veux et changer d'avis à tout moment. Un match est une envie partagée, jamais une obligation.</p>
       </div>`;
+  }
+  function explainHTML(creator, welcome) {
+    return `
+      <div class="card rose">
+        <div class="letter">${esc(welcome || DEFAULT_WELCOME)}</div>
+        ${creator ? `<div class="letter-sign">${esc(creator)}</div>` : ''}
+      </div>${explainBody()}`;
   }
 
   const heroHTML = (title, sub) => `
@@ -347,18 +358,63 @@
   }
 
   /* ---------- écrans hors session ---------- */
+  // Page de présentation pour les personnes qui découvrent l'appli.
   function viewLanding() {
     const cfg = API.configured;
-    app.innerHTML = `<main class="page stack-lg">
-      ${heroHTML('Entre <i style="color:var(--terra)">nous</i>', "Un espace à deux pour découvrir ce dont on a envie ensemble, du quotidien à l'intimité.")}
-      ${explainHTML('', "Cette appli est une invitation à mieux se connaître, tout en douceur.\n\nChacun répond de son côté à des propositions. On ne découvre que celles qui nous font envie à tous les deux. Le reste demeure secret, pour toujours.")}
-      <div class="stack">
+    const sample = (cat, type, text, detail, extra) => `<div class="card sample" style="background:${st(cat).card}">
+        <div>${tagHTML({ cat })}${type ? ` <span class="tag plain">${type}</span>` : ''}</div>
+        <div class="qtext">${text}</div>${detail ? `<div class="qdetail">${detail}</div>` : ''}${extra || ''}</div>`;
+    const cta = `<div class="stack">
         ${cfg ? `<button class="btn" data-act="go" data-v="create">Créer notre espace</button>
                  <button class="btn ghost" data-act="go" data-v="join">J'ai reçu un code</button>
                  <button class="btn quiet" data-act="go" data-v="restore">J'ai déjà un espace</button>` : `<p class="small muted center">La synchronisation entre deux téléphones n'est pas encore activée (voir le fichier README).</p>`}
-        <button class="btn ${cfg ? 'quiet' : ''}" data-act="go" data-v="createLocal">Essayer sur cet appareil</button>
+        <button class="btn ${cfg ? 'quiet' : ''}" data-act="go" data-v="createLocal">Essayer à deux sur cet appareil</button></div>`;
+    app.innerHTML = `<main class="page stack-lg landing">
+      ${heroHTML('Entre <i style="color:var(--terra)">nous</i>', "Découvrez ce dont vous avez envie tous les deux, du quotidien à l'intimité, sans jamais avoir à dire non en face.")}
+      ${cta}
+
+      <section><h2>Le principe</h2>
+        <ol class="steps">
+          <li><b>Chacun répond de son côté.</b> Sur son téléphone, à son rythme, aux mêmes questions dans le même ordre.</li>
+          <li><b>Cinq nuances d'envie.</b> Pas seulement oui ou non.
+            <div class="scale-demo"><span class="v1">Non</span><span class="v2">Plutôt non</span><span class="v3">Curieux·se</span><span class="v4">Oui</span><span class="v5">J'adore</span></div></li>
+          <li><b>Seuls les matchs se dévoilent.</b> Une envie n'apparaît que si vous la partagez. Un « non » reste secret, pour toujours.</li>
+        </ol></section>
+
+      <section><h2>Des questions qui vous ressemblent</h2>
+        <p class="muted" style="margin:6px 0 14px">Moitié vie à deux, moitié intimité : sorties, maison, tendresse, vie de parents, puis des questions plus sensuelles qui montent en douceur.</p>
+        <div class="stack">
+          ${sample('so', '', "Aimerais-tu qu'on refasse notre tout premier rendez-vous, au même endroit ?", "Même lieu, même heure, et on se raconte ce qu'on a pensé l'un de l'autre ce jour-là.")}
+          ${sample('co', 'Scénario', "Tu rentres d'une journée difficile. Je te fais couler un bain, je prépare à manger et je m'occupe de tout ce soir. Tu aimerais ?", '')}
+          ${sample('i1', 'Choix', "Pour faire monter l'envie, plutôt…", '', '<div class="mini-ab"><span><b>A</b> La lenteur</span><span><b>B</b> La fougue</span></div>')}
+        </div></section>
+
+      <section class="card sage"><h3>Adaptée à votre situation</h3>
+        <p style="margin-top:8px">Vous vivez ensemble ou à distance ? Un bébé, des ados ? Vous l'indiquez une fois, et les questions s'ajustent : pas de grasse matinée improvisée avec un tout-petit, mais des idées pour souffler à deux.</p></section>
+
+      <section><h2>Donner et recevoir</h2>
+        <p class="muted" style="margin:6px 0 0">« Aimerais-tu que je t'écrive une lettre ? » et « Aimerais-tu m'écrire une lettre ? » sont deux questions. Le match se fait quand l'un a envie de donner et l'autre de recevoir.</p></section>
+
+      <section><h2>Une fois le match trouvé</h2>
+        <ul class="feat">
+          <li><b>Un mot rien que pour l'autre</b>, lu seulement si ça matche.</li>
+          <li><b>Une discussion</b> sous chaque match pour fixer une date ou préciser une envie.</li>
+          <li><b>« Ce soir, on fait quoi ? »</b> tire au sort une de vos envies partagées.</li>
+          <li><b>Vos souvenirs</b> : marquez ce que vous avez réalisé.</li>
+        </ul></section>
+
+      <section class="card rose"><h3>Pensée pour rester discrète</h3>
+        <ul class="feat" style="margin-top:8px">
+          <li>Aucun compte ni adresse e-mail : un simple code à partager.</li>
+          <li>Les réponses de l'autre ne sont jamais consultables, seuls les matchs existent.</li>
+          <li>Code PIN ou empreinte à l'ouverture.</li>
+          <li>Notifications au texte neutre, sans détail et sans son.</li>
+        </ul></section>
+
+      ${cta}
+      <div class="stack">
         ${standalone() ? '' : '<button class="btn quiet" data-act="install">Installer l\'appli sur cet appareil</button>'}
-        <p class="small muted center">Réservé aux adultes.</p>
+        <p class="small muted center">Gratuit. Réservé aux adultes.</p>
       </div></main>`;
   }
 
@@ -389,12 +445,24 @@
   function viewInvite() {
     const who = esc(invite.creator || 'Ta moitié');
     app.innerHTML = `<main class="page stack-lg">
-      ${heroHTML(`${who} t'invite`, 'Prends une minute pour lire ceci avant de commencer.')}
-      ${explainHTML(invite.creator, invite.welcome)}
+      ${heroHTML(`${who} t'invite`, 'Deux minutes pour tout comprendre.')}
+      <div class="card rose">
+        <div class="letter">${esc(invite.welcome || DEFAULT_WELCOME)}</div>
+        ${invite.creator ? `<div class="letter-sign">${who}</div>` : ''}
+      </div>
+      <div class="card"><h3>En bref</h3>
+        <ul class="feat" style="margin-top:8px">
+          <li>Chacun répond de son côté, avec cinq nuances de « Non » à « J'adore ».</li>
+          <li>On ne voit que ce qui nous fait envie à tous les deux.</li>
+          <li>Un « Non » reste secret : l'autre ne le saura jamais.</li>
+          <li>Tu peux passer une question, t'arrêter ou changer d'avis à tout moment.</li>
+        </ul>
+        <details class="more"><summary>En savoir plus</summary><div class="stack-lg" style="margin-top:14px">${explainBody()}</div></details>
+      </div>
       ${invite.full ? `<p class="center muted">Cet espace est déjà complet. Si tu l'avais déjà rejoint, utilise ton lien personnel.</p>
         <button class="btn ghost" data-act="go" data-v="landing">Retour à l'accueil</button>` : `
       <form class="stack" data-form="join">
-        <div><h2>Votre situation</h2><p class="small muted" style="margin:6px 0 0">${invite.config ? `Voici la situation indiquée par ${who} pour cibler les questions. Vérifie chaque point et corrige-le si besoin : vous verrez tous les deux le résultat.` : 'Elle sert à cibler les questions. Vous la verrez tous les deux.'}</p></div>
+        <div><h2>Votre situation</h2><p class="small muted" style="margin:6px 0 0">${invite.config ? `Indiquée par ${who} pour cibler les questions. Corrige si besoin : vous verrez tous les deux le résultat.` : 'Elle sert à cibler les questions. Vous la verrez tous les deux.'}</p></div>
         ${configFields(invite.config)}
         <div><label for="n1">Ton prénom</label><input id="n1" name="name" type="text" maxlength="40" autocomplete="given-name" required></div>
         <button class="btn" type="submit">Je me lance</button>
@@ -423,10 +491,8 @@
         <button class="btn" data-act="tab" data-v="matches">Voir nos matchs</button>`;
     } else {
       const q = current; const done = Object.keys(state.answers).length;
-      const act = activeMatches(); const day = act.length ? act[hash(todayKey()) % act.length] : null;
       inner = `<div class="duohead"><div class="names">${esc(state.me.name)}${state.partner ? ` <i>&amp;</i> ${esc(state.partner.name)}` : ''}</div>
           <div class="small muted">${state.partner ? (state.matches.length ? `${state.matches.length} envie${state.matches.length > 1 ? 's' : ''} partagée${state.matches.length > 1 ? 's' : ''}` : 'Vos premières envies partagées arrivent') : 'En attente de ta moitié'}</div></div>
-        ${day ? `<button class="daycard" data-act="tab" data-v="matches"><span class="small">Envie du jour</span><span class="dq">${esc(qmap[day.q].text)}</span></button>` : ''}
         ${!state.partner ? `<div class="card sage small" style="margin-bottom:16px">Ta moitié n'a pas encore rejoint l'espace. Tu peux déjà répondre : les matchs apparaîtront ensuite. <button class="linkbtn" data-act="share">Renvoyer l'invitation</button></div>` : ''}
         ${promoHTML(done)}
         <div class="card qcard" style="background:${st(q.cat).card}">
@@ -479,7 +545,8 @@
       <div class="qtext">${esc(q.text)}</div>
       ${q.detail && q.type !== 'c' ? `<div class="qdetail" style="margin:-4px 0 10px">${esc(q.detail)}</div>` : ''}
       <div class="levels">
-        ${q.type === 'c' ? `<span class="chip v5">Votre choix à tous les deux : ${esc(labelOf(q, m.mine))}</span>` : `<span class="chip v${m.mine}">Toi : ${LABELS[m.mine]}</span>
+        ${q.type === 'c' ? `<span class="chip v5">Votre choix à tous les deux : ${esc(labelOf(q, m.mine))}</span>
+        <span class="chip v1">Écarté par vous deux : ${esc(labelOf(q, m.mine === 1 ? 2 : 1))}</span>` : `<span class="chip v${m.mine}">Toi : ${LABELS[m.mine]}</span>
         <span class="chip v${m.theirs}">${p} : ${LABELS[m.theirs]}</span>`}
         ${m.pin_theirs ? `<span class="chip pinchip">Épinglé par ${p}</span>` : ''}
         ${m.done_at ? `<span class="chip donechip">Fait le ${esc(fmtDate(m.done_at))}</span>` : ''}
@@ -519,6 +586,8 @@
     else if (!list.length) inner += `<div class="empty">Pas encore de match. Continuez à répondre chacun de votre côté : ils se dévoileront ici.</div>`;
     else {
       const t = tonight && activeMatches().find((m) => m.key === tonight);
+      const am = activeMatches(); const day = am.length ? am[hash(todayKey()) % am.length] : null;
+      if (day) inner += `<button class="daycard" data-act="openmatch" data-k="${esc(day.key)}"><span class="small">Envie du jour</span><span class="dq">${esc(qmap[day.q].text)}</span></button>`;
       if (activeMatches().length) inner += `<div class="card rose tonight"><h3>Ce soir, on fait quoi ?</h3>
         ${t ? `<p class="dq" style="margin:10px 0 4px">${esc(qmap[t.q].text)}</p><p class="small" style="margin:0 0 10px">${esc(ideaFor(t, qmap[t.q]))}</p>` : '<p class="small" style="margin:6px 0 12px">Tire au sort une de vos envies partagées.</p>'}
         <div class="duo"><button class="btn" data-act="tonight" data-v="q">${t ? 'Autre idée du quotidien' : 'Quotidien'}</button><button class="btn ghost" data-act="tonight" data-v="i">${t ? 'Autre idée intime' : 'Intime'}</button></div></div>`;
@@ -631,12 +700,16 @@
 
   function viewShare() {
     app.innerHTML = `<main class="page stack-lg">
-      ${heroHTML('Votre espace est prêt', 'Envoie ce lien à ta moitié. Elle y lira ton mot avant de commencer.')}
+      ${heroHTML('Votre espace est prêt', "Relis ton mot, puis envoie l'invitation.")}
+      <div class="card rose"><h3>Ton mot d'accueil</h3>
+        <p class="small" style="margin:6px 0 10px">C'est la première chose que ta moitié lira. Adapte-le à ta façon de lui parler.</p>
+        <form class="stack" data-form="welcome"><textarea name="welcome" maxlength="2000" aria-label="Mot d'accueil" style="min-height:220px">${esc(state.welcome || DEFAULT_WELCOME)}</textarea>
+          <button class="btn ghost" type="submit">Enregistrer mon mot</button></form></div>
       <div class="codebox">${esc(fmtCode(state.code))}</div>
       <div class="stack"><button class="btn" data-act="share">Envoyer l'invitation</button>
       <button class="btn ghost" data-act="tab" data-v="deck">Commencer à répondre</button></div>
       ${pushSupported() && localStorage.getItem('duo.push') !== '1' ? `<div class="card sage"><h3>Être prévenu(e) quand elle répond</h3>
-        <p class="small" style="margin:6px 0 12px">Autorise les notifications pour savoir quand un match ou un message arrive. Elles restent discrètes : un texte neutre (« Tu as un nouveau message » ou « Du nouveau vous attend »), sans prénom, sans le contenu du message ni la proposition, et sans son. Pour les matchs, au plus une toutes les 6 heures.</p>
+        <p class="small" style="margin:6px 0 12px">Notifications discrètes : texte neutre, sans prénom ni détail, sans son.</p>
         <button class="btn ghost" data-act="pushon">Autoriser les notifications</button></div>` : ''}</main>`;
   }
 

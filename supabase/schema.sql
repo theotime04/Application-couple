@@ -620,3 +620,10 @@ end $$;
 
 revoke all on function _clean_config(jsonb, text) from public, anon, authenticated;
 grant execute on function create_couple(text, text, jsonb), set_config(uuid, jsonb) to anon, authenticated;
+
+-- Miroirs ajoutés avec le deuxième lot de questions.
+insert into question_pairs (qid, other)
+select a, b from (values ('so37','so38'),('ma37','ma38'),('co32','co33'),('co35','co36'),('co39','co40'),('co45','co46'),('co52','co53'),('en25','en26'),('en39','en40'),('i129','i130'),('i132','i133'),('i135','i136'),('i139','i140'),('i142','i143'),('i150','i151'),('i233','i234'),('i236','i237'),('i240','i241'),('i243','i244'),('i246','i247'),('i250','i251'),('i254','i255'),('i333','i334'),('i336','i337'),('i340','i341'),('i344','i345'),('i348','i349'),('i353','i354'),('i356','i357'),('i430','i431'),('i432','i433'),('i434','i435'),('i437','i438'),('i440','i441'),('i443','i444'),('i448','i449'),('i452','i453')) v(a, b)
+union all
+select b, a from (values ('so37','so38'),('ma37','ma38'),('co32','co33'),('co35','co36'),('co39','co40'),('co45','co46'),('co52','co53'),('en25','en26'),('en39','en40'),('i129','i130'),('i132','i133'),('i135','i136'),('i139','i140'),('i142','i143'),('i150','i151'),('i233','i234'),('i236','i237'),('i240','i241'),('i243','i244'),('i246','i247'),('i250','i251'),('i254','i255'),('i333','i334'),('i336','i337'),('i340','i341'),('i344','i345'),('i348','i349'),('i353','i354'),('i356','i357'),('i430','i431'),('i432','i433'),('i434','i435'),('i437','i438'),('i440','i441'),('i443','i444'),('i448','i449'),('i452','i453')) v(a, b)
+on conflict (qid) do update set other = excluded.other;
