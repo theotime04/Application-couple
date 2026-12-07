@@ -359,11 +359,8 @@
       inner = `<div class="duohead"><div class="names">${esc(state.me.name)}${state.partner ? ` <i>&amp;</i> ${esc(state.partner.name)}` : ''}</div>
           <div class="small muted">${state.partner ? (state.matches.length ? `${state.matches.length} envie${state.matches.length > 1 ? 's' : ''} partagée${state.matches.length > 1 ? 's' : ''}` : 'Vos premières envies partagées arrivent') : 'En attente de ta moitié'}</div></div>
         ${day ? `<button class="daycard" data-act="tab" data-v="matches"><span class="small">Envie du jour</span><span class="dq">${esc(qmap[day.q].text)}</span></button>` : ''}
-        ${installHTML(true)}
         ${!state.partner ? `<div class="card sage small" style="margin-bottom:16px">Ta moitié n'a pas encore rejoint l'espace. Tu peux déjà répondre : les matchs apparaîtront ensuite. <button class="linkbtn" data-act="share">Renvoyer l'invitation</button></div>` : ''}
-        ${state.can_add && done >= SOFT_START && localStorage.getItem('duo.askday') !== todayKey() ? `<div class="card rose" style="margin-bottom:16px"><h3>Ta question du jour</h3>
-          <p class="small" style="margin:6px 0 12px">Chaque jour, tu peux glisser une proposition de ton cru parmi les questions. Ta moitié ne saura pas qu'elle vient de toi.</p>
-          <button class="btn" data-act="tab" data-v="addq">Proposer une question</button><button class="btn quiet" data-act="skipday">Pas aujourd'hui</button></div>` : ''}
+        ${promoHTML(done)}
         <div class="card qcard" style="background:${st(q.cat).card}">
           <div class="rowline"><div>${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${q.fromLater ? ' <span class="tag" style="background:var(--line);color:var(--soft)">Mise de côté</span>' : ''}</div>
             <button class="helpbtn" data-act="help" aria-label="Expliquer cette proposition" aria-expanded="false">?</button></div>
@@ -536,7 +533,10 @@
       ${heroHTML('Votre espace est prêt', 'Envoie ce lien à ta moitié. Elle y lira ton mot avant de commencer.')}
       <div class="codebox">${esc(fmtCode(state.code))}</div>
       <div class="stack"><button class="btn" data-act="share">Envoyer l'invitation</button>
-      <button class="btn ghost" data-act="tab" data-v="deck">Commencer à répondre</button></div></main>`;
+      <button class="btn ghost" data-act="tab" data-v="deck">Commencer à répondre</button></div>
+      ${pushSupported() && localStorage.getItem('duo.push') !== '1' ? `<div class="card sage"><h3>Être prévenu(e) quand elle répond</h3>
+        <p class="small" style="margin:6px 0 12px">Autorise les notifications pour savoir quand un match ou un message arrive.</p>
+        <button class="btn ghost" data-act="pushon">Autoriser les notifications</button></div>` : ''}</main>`;
   }
 
   function viewPin() {
@@ -662,13 +662,14 @@
     async pushon() {
       try {
         const perm = await Notification.requestPermission();
-        if (perm !== 'granted') return toast('Notifications refusées : autorise-les dans les réglages du téléphone');
+        if (perm !== 'granted') { render(); return toast('Notifications refusées : autorise-les dans les réglages du téléphone'); }
         const reg = await navigator.serviceWorker.ready;
         const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(await API.remote.pushKey()) });
         await API.remote.savePushSub(session, sub.toJSON());
         localStorage.setItem('duo.push', '1'); render(); toast('Notifications activées');
       } catch (e) { toast("Impossible d'activer les notifications sur cet appareil"); }
     },
+    nopush() { localStorage.setItem('duo.nopush', '1'); render(); },
     async pushoff() {
       try {
         const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
@@ -752,6 +753,21 @@
     banner(count > 1 ? count + ' nouveaux matchs' : "C'est un match", q.text, () => { view = 'matches'; render(); });
   }
   const b64url = (str) => { const pad = '='.repeat((4 - (str.length % 4)) % 4); return Uint8Array.from(atob((str + pad).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); };
+  // Une seule invitation à la fois en haut des questions : installer, puis autoriser les notifications, puis la question du jour.
+  function promoHTML(done) {
+    const inst = installHTML(true); if (inst) return inst;
+    if (session.mode === 'remote' && pushSupported() && localStorage.getItem('duo.push') !== '1' && !localStorage.getItem('duo.nopush') && Notification.permission !== 'denied') {
+      return `<div class="card sage" style="margin-bottom:16px"><h3>Être prévenu(e) sans ouvrir l'appli</h3>
+        <p class="small" style="margin:6px 0 12px">Une notification quand ta moitié t'écrit, et de temps en temps pour vos nouveaux matchs (au plus une toutes les 6 heures, sans aucun détail affiché).</p>
+        <button class="btn" data-act="pushon">Autoriser les notifications</button><button class="btn quiet" data-act="nopush">Plus tard</button></div>`;
+    }
+    if (state.can_add && done >= SOFT_START && localStorage.getItem('duo.askday') !== todayKey()) {
+      return `<div class="card rose" style="margin-bottom:16px"><h3>Ta question du jour</h3>
+        <p class="small" style="margin:6px 0 12px">Chaque jour, tu peux glisser une proposition de ton cru parmi les questions. Ta moitié ne saura pas qu'elle vient de toi.</p>
+        <button class="btn" data-act="tab" data-v="addq">Proposer une question</button><button class="btn quiet" data-act="skipday">Pas aujourd'hui</button></div>`;
+    }
+    return '';
+  }
   function notifHTML() {
     if (session.mode !== 'remote') return '';
     const on = localStorage.getItem('duo.push') === '1';
