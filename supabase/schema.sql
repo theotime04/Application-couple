@@ -398,3 +398,87 @@ begin
 end $$;
 
 grant execute on function set_match_flag(uuid, text, text, boolean), post_message(uuid, text, text), delete_me(uuid) to anon, authenticated;
+
+-- ============================================================
+-- Version 4 : notifications sur le téléphone (Web Push).
+-- Les envois passent par la fonction Edge « notify ».
+-- ============================================================
+create table if not exists push_subs (
+  id bigint generated always as identity primary key,
+  member_id uuid not null references members(id) on delete cascade,
+  endpoint text unique not null,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists push_log (
+  member_id uuid not null references members(id) on delete cascade,
+  kind text not null,
+  last_at timestamptz not null,
+  primary key (member_id, kind)
+);
+create table if not exists app_secrets (name text primary key, value text not null);
+alter table push_subs enable row level security;
+alter table push_log enable row level security;
+alter table app_secrets enable row level security;
+revoke all on push_subs, push_log, app_secrets from anon, authenticated;
+
+create or replace function save_push_sub(p_token uuid, p_endpoint text, p_p256dh text, p_auth text)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  if p_endpoint !~ '^https://' or length(p_endpoint) > 1000 then raise exception 'Abonnement invalide'; end if;
+  insert into push_subs (member_id, endpoint, p256dh, auth) values (me.id, p_endpoint, left(p_p256dh, 200), left(p_auth, 100))
+  on conflict (endpoint) do update set member_id = excluded.member_id, p256dh = excluded.p256dh, auth = excluded.auth;
+  delete from push_subs where member_id = me.id and id not in (
+    select id from push_subs where member_id = me.id order by created_at desc limit 5);
+end $$;
+
+create or replace function delete_push_sub(p_token uuid, p_endpoint text)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  delete from push_subs where member_id = me.id and endpoint = p_endpoint;
+end $$;
+
+-- Décide s'il faut prévenir le partenaire, et sur quels appareils.
+--   message : à chaque message, au plus une notification par minute
+--   match   : au plus une notification toutes les 6 heures, sans aucun détail
+-- Réservé à la fonction Edge (rôle service_role).
+create or replace function push_targets(p_token uuid, p_kind text, p_key text)
+returns json language plpgsql security definer set search_path = public as $$
+declare me members; other members; gap interval; msg text; last timestamptz;
+begin
+  me := _member(p_token);
+  if me.id is null then return null; end if;
+  select * into other from members where couple_id = me.couple_id and id <> me.id;
+  if other.id is null then return null; end if;
+  if p_kind = 'message' then
+    if not exists (select 1 from match_messages where couple_id = me.couple_id and key = p_key
+        and author_id = me.id and created_at > now() - interval '2 minutes') then return null; end if;
+    gap := interval '1 minute';
+    msg := me.name || ' t''a écrit à propos d''une de vos envies';
+  elsif p_kind = 'match' then
+    if not exists (select 1 from _matches(me.id) m where m.key = p_key) then return null; end if;
+    gap := interval '6 hours';
+    msg := 'De nouvelles envies partagées vous attendent';
+  else
+    return null;
+  end if;
+  select last_at into last from push_log where member_id = other.id and kind = p_kind;
+  if last is not null and last > now() - gap then return null; end if;
+  insert into push_log (member_id, kind, last_at) values (other.id, p_kind, now())
+  on conflict (member_id, kind) do update set last_at = excluded.last_at;
+  return json_build_object('title', 'Entre nous', 'body', msg, 'tag', p_kind,
+    'subs', coalesce((select json_agg(json_build_object('endpoint', endpoint, 'p256dh', p256dh, 'auth', auth))
+                      from push_subs where member_id = other.id), '[]'::json));
+end $$;
+
+revoke all on function push_targets(uuid, text, text) from public, anon, authenticated;
+grant execute on function push_targets(uuid, text, text), _matches(uuid), _member(uuid) to service_role;
+grant all on push_subs, app_secrets to service_role;
+grant execute on function save_push_sub(uuid, text, text, text), delete_push_sub(uuid, text) to anon, authenticated;

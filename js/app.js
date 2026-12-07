@@ -139,17 +139,37 @@
     if (!fresh.length) return;
     setPrefs({ announced: keys });
     if (!document.querySelector('.overlay')) celebrate(fresh[0].q, fresh.length);
+    return fresh;
+  }
+  // Bandeau quand un message de l'autre arrive.
+  function announceMessages() {
+    const total = unreadTotal(); const last = prefs().lastUnread || 0;
+    setPrefs({ lastUnread: total });
+    if (total <= last || document.querySelector('.overlay')) return;
+    const m = state.matches.find((x) => unreadOf(x) && qmap[x.q]); if (!m) return;
+    banner(`Nouveau message de ${state.partner.name}`, qmap[m.q].text, () => { openThread = m.key; view = 'matches'; render(); });
   }
   async function sync() {
     if (document.hidden || !session || !state || pin || !state.me) return;
     try {
-      await refresh(); announceNew();
-      if ((view === 'matches' && !openThread) || view === 'progress') { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      await refresh(); announceNew(); announceMessages();
+      if (view === 'matches' || view === 'progress') {
+        // On garde le message en cours de saisie et la position dans la page.
+        const box = document.querySelector('.msgform input[name=body]'); const typed = box ? box.value : ''; const focused = box && document.activeElement === box;
+        const y = window.scrollY; render(); window.scrollTo(0, y);
+        const again = document.querySelector('.msgform input[name=body]'); if (again && typed) { again.value = typed; if (focused) again.focus(); }
+      }
       else { const t = document.querySelector('.tabs'); if (t) t.outerHTML = shellTabs(); }
     } catch (e) {}
   }
 
-  const unseenCount = () => { const seen = new Set(prefs().seen); return state.matches.filter((m) => !seen.has(m.q)).length; };
+  // Messages de l'autre pas encore lus, par discussion.
+  const theirMsgs = (m) => (m.msgs || []).filter((x) => !x.mine).length;
+  const unreadOf = (m) => Math.max(0, theirMsgs(m) - ((prefs().read || {})[m.key] || 0));
+  const unreadTotal = () => state.matches.reduce((n, m) => n + unreadOf(m), 0);
+  function markRead(key) { const m = state.matches.find((x) => x.key === key); if (!m) return; const r = prefs().read || {}; r[key] = theirMsgs(m); setPrefs({ read: r, lastUnread: unreadTotal() }); }
+  const unseenCount = () => { const seen = new Set(prefs().seen); return state.matches.filter((m) => !seen.has(m.q)).length + unreadTotal(); };
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
 
   function helpFor(q) {
     let t = NOTES[q.id] || CAT_NOTES[q.cat] || '';
@@ -391,7 +411,7 @@
       <div class="mactions">
         <button data-act="pin" data-k="${esc(m.key)}" aria-pressed="${m.pin_mine}" class="${m.pin_mine ? 'on' : ''}">${m.pin_mine ? '★ Épinglé' : '☆ Épingler'}</button>
         <button data-act="done" data-k="${esc(m.key)}" aria-pressed="${!!m.done_at}" class="${m.done_at ? 'on' : ''}">${m.done_at ? '✓ Réalisé' : "C'est fait"}</button>
-        <button data-act="thread" data-k="${esc(m.key)}" aria-expanded="${open}" class="${open ? 'on' : ''}">En parler${m.msgs && m.msgs.length ? ` (${m.msgs.length})` : ''}</button>
+        <button data-act="thread" data-k="${esc(m.key)}" aria-expanded="${open}" class="${open ? 'on' : ''}">En parler${m.msgs && m.msgs.length ? ` (${m.msgs.length})` : ''}${unreadOf(m) ? '<span class="new-dot" title="Nouveau message"></span>' : ''}</button>
       </div>
       ${open ? `<div class="thread">${(m.msgs || []).map((x) => `<div class="msg ${x.mine ? 'me' : ''}"><span>${esc(x.body)}</span></div>`).join('') || '<p class="small muted center">Lancez la discussion : une date, une précision, une envie.</p>'}
         <form data-form="msg" class="msgform"><input type="hidden" name="key" value="${esc(m.key)}"><input id="msg-${esc(m.key)}" name="body" type="text" maxlength="500" placeholder="Écrire à ${p}…" aria-label="Message" autocomplete="off" required><button class="btn" type="submit">Envoyer</button></form></div>` : ''}
@@ -399,6 +419,7 @@
   }
 
   function viewMatches() {
+    if (openThread) markRead(openThread);
     const seen = new Set(prefs().seen);
     const rank = (m) => (m.pin_mine && m.pin_theirs ? 100 : 0) + (m.pin_mine || m.pin_theirs ? 20 : 0) + m.mine + m.theirs;
     const list = state.matches.filter((m) => qmap[m.q]).sort((a, b) => rank(b) - rank(a));
@@ -486,6 +507,7 @@
           <form class="stack" style="margin-top:12px" data-form="welcome"><textarea name="welcome" maxlength="2000" aria-label="Mot d'accueil">${esc(state.welcome || DEFAULT_WELCOME)}</textarea>
           <button class="btn ghost" type="submit">Enregistrer</button></form></div>` : ''}
 
+        ${notifHTML()}
         <div class="card"><h3>Code PIN</h3>
           <p class="small muted" style="margin-top:8px">${hasPin ? "Un code à 4 chiffres est demandé à l'ouverture sur cet appareil." : "Protège l'ouverture de l'appli sur cet appareil."}</p>
           <button class="btn ghost" data-act="pinset">${hasPin ? 'Changer le code' : 'Définir un code'}</button>
@@ -583,7 +605,8 @@
       try {
         await api().setAnswer(session, qid, v, note);
         await refresh();
-        announceNew();
+        const fresh = announceNew();
+        if (fresh && fresh.length) api().notify(session, 'match', fresh[0].key);
         if (view !== 'deck') render(); else document.querySelector('.tabs') && (document.querySelector('.tabs').outerHTML = shellTabs());
       } catch (e) { toast(e.message); }
     },
@@ -623,7 +646,7 @@
       try { await navigator.clipboard.writeText(url); toast('Lien personnel copié'); } catch (e) { toast(url); }
     },
     async switch() {
-      session.token = 1 - session.token; API.saveSession(session);
+      session.token = 1 - session.token; API.saveSession(session); openThread = null; tonight = null;
       await refresh(); view = 'deck'; current = null; render();
       toast('Au tour de ' + state.me.name);
     },
@@ -635,6 +658,23 @@
       const m = state.matches.find((x) => x.key === el.dataset.k); if (!m) return;
       await api().setMatchFlag(session, m.key, 'done', !m.done_at); await refresh(); render();
       toast(m.done_at ? 'Remis dans vos envies' : 'Ajouté à vos souvenirs');
+    },
+    async pushon() {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') return toast('Notifications refusées : autorise-les dans les réglages du téléphone');
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(await API.remote.pushKey()) });
+        await API.remote.savePushSub(session, sub.toJSON());
+        localStorage.setItem('duo.push', '1'); render(); toast('Notifications activées');
+      } catch (e) { toast("Impossible d'activer les notifications sur cet appareil"); }
+    },
+    async pushoff() {
+      try {
+        const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+        if (sub) { await API.remote.deletePushSub(session, sub.endpoint); await sub.unsubscribe(); }
+      } catch (e) {}
+      localStorage.removeItem('duo.push'); render(); toast('Notifications désactivées');
     },
     thread(el) { openThread = openThread === el.dataset.k ? null : el.dataset.k; const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
     opennote(el) { const o = prefs().opened || []; o.push(el.dataset.k); setPrefs({ opened: o }); const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
@@ -684,6 +724,11 @@
     },
     logout() {
       if (!confirmOut) { confirmOut = true; return render(); }
+      if (localStorage.getItem('duo.push') === '1' && session.mode === 'remote') {
+        const old = session; // cet appareil ne doit plus recevoir les notifications de cet espace
+        navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((sub) => { if (sub) { API.remote.deletePushSub(old, sub.endpoint).catch(() => {}); sub.unsubscribe(); } }).catch(() => {});
+      }
+      localStorage.removeItem('duo.push');
       if (session.mode === 'local') { API.clearLocal(); localStorage.removeItem('duo.prefs.l0'); localStorage.removeItem('duo.prefs.l1'); }
       else localStorage.removeItem('duo.prefs.r');
       API.clearSession(); localStorage.removeItem(PIN_KEY); localStorage.removeItem(BIO_KEY);
@@ -692,16 +737,29 @@
   };
 
   // Animation de match : les deux cercles se rejoignent.
-  function celebrate(qid, count) {
-    const q = qmap[qid]; if (!q) return;
+  // Bandeau animé en haut de l'écran : il n'interrompt pas les réponses et s'efface seul.
+  function banner(title, text, onTap) {
     document.querySelectorAll('.overlay').forEach((x) => x.remove());
-    // Bandeau animé en haut de l'écran : il n'interrompt pas les réponses et s'efface seul.
-    const o = document.createElement('button'); o.className = 'overlay'; o.setAttribute('aria-label', 'Nouveau match, voir les matchs');
+    const o = document.createElement('button'); o.className = 'overlay'; o.setAttribute('aria-label', title);
     o.innerHTML = `<span class="rings big" aria-hidden="true"><span></span><span></span></span>
-      <span class="ovtext"><b>${count > 1 ? count + ' nouveaux matchs' : "C'est un match"}</b><span class="dq">${esc(q.text)}</span></span>`;
-    o.addEventListener('click', () => { o.remove(); view = 'matches'; render(); });
+      <span class="ovtext"><b>${esc(title)}</b><span class="dq">${esc(text)}</span></span>`;
+    o.addEventListener('click', () => { o.remove(); onTap(); });
     document.body.appendChild(o);
     setTimeout(() => o.remove(), 4200);
+  }
+  function celebrate(qid, count) {
+    const q = qmap[qid]; if (!q) return;
+    banner(count > 1 ? count + ' nouveaux matchs' : "C'est un match", q.text, () => { view = 'matches'; render(); });
+  }
+  const b64url = (str) => { const pad = '='.repeat((4 - (str.length % 4)) % 4); return Uint8Array.from(atob((str + pad).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); };
+  function notifHTML() {
+    if (session.mode !== 'remote') return '';
+    const on = localStorage.getItem('duo.push') === '1';
+    let body;
+    if (!pushSupported()) body = `<p class="small muted" style="margin-top:8px">${isIOS && !standalone() ? "Sur iPhone, les notifications ne fonctionnent qu'une fois l'appli installée sur l'écran d'accueil. Installe-la, puis reviens ici." : "Ce navigateur ne permet pas les notifications."}</p>`;
+    else body = `<p class="small muted" style="margin-top:8px">${on ? 'Activées sur cet appareil.' : 'Pour être prévenu(e) sans ouvrir l\'appli.'} Un message de ta moitié : une notification. De nouveaux matchs : au plus une notification toutes les 6 heures, sans aucun détail affiché.</p>
+      <button class="btn ghost" data-act="${on ? 'pushoff' : 'pushon'}">${on ? 'Désactiver les notifications' : 'Activer les notifications'}</button>`;
+    return `<div class="card"><h3>Notifications</h3>${body}</div>`;
   }
   const b64 = (buf) => btoa(String.fromCharCode.apply(null, new Uint8Array(buf)));
   const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
@@ -723,6 +781,7 @@
     async join(f) { const r = await API.remote.joinCouple(invite.code, f.name.value); await enter({ mode: 'remote', token: r.token }); },
     async msg(f) {
       const key = f.key.value; await api().postMessage(session, key, f.body.value.trim());
+      api().notify(session, 'message', key);
       await refresh(); openThread = key; const y = window.scrollY; viewMatches(); window.scrollTo(0, y);
     },
     async restore(f) {
