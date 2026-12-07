@@ -292,7 +292,7 @@
     const n = unseenCount();
     const tab = (id, label) => `<button data-act="tab" data-v="${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}>${ICONS[id]}${label}${id === 'matches' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
     return `
-      <header class="topbar"><div class="brand">Entre <i>nous</i></div>
+      <header class="topbar"><div class="brand">Entre <i>nous</i>${window.DUO_PROFIL ? ` <span class="tag plain" style="font-family:var(--sans)">profil ${esc(window.DUO_PROFIL)}</span>` : ''}</div>
         ${view === 'deck' ? '' : `<div class="small muted">${esc(state.me.name)}${state.partner ? ' & ' + esc(state.partner.name) : ''}</div>`}</header>
       <main class="page with-tabs">${inner}</main>
       <nav class="tabs" aria-label="Navigation"><div>${tab('deck', 'Questions')}${tab('matches', 'Matchs')}${tab('progress', 'Progression')}${tab('settings', 'Réglages')}</div></nav>`;
