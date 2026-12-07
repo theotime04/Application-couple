@@ -2,7 +2,7 @@
 
 Une web app à deux : chacun répond de son côté à des propositions (quotidien et intimité, moitié-moitié) et le couple ne découvre que ce qui fait envie aux deux.
 
-- 200 propositions originales : 100 du quotidien (sorties, maison, projets, communication) et 100 intimes sur 4 niveaux (doux, sensuel, épicé, très osé)
+- 400 propositions originales : 200 du quotidien (sorties, maison, projets, communication) et 200 intimes sur 4 niveaux (doux, sensuel, épicé, très osé)
 - 5 réponses : Non, Plutôt non, Curieux·se, Oui, J'adore
 - Match dès que les deux sont au moins « Curieux·se » ; le niveau d'envie de chacun est affiché, avec une idée pour passer à l'action
 - Un « Non » ou « Plutôt non » n'est jamais révélé
@@ -37,7 +37,7 @@ Sans Supabase, le bouton **Essayer sur cet appareil** permet de tester à deux s
 
 | Fichier | Rôle |
 | --- | --- |
-| `js/questions.js` | Les 200 propositions et les idées d'action (modifiable librement) |
+| `js/questions.js` | Les 400 propositions et les idées d'action (modifiable librement) |
 | `js/app.js` | Écrans et logique |
 | `js/api.js` | Accès Supabase et mode essai |
 | `supabase/schema.sql` | Tables et fonctions sécurisées |

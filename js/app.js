@@ -7,7 +7,7 @@
   const toastEl = document.getElementById('toast');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LABELS = { 1: 'Non', 2: 'Plutôt non', 3: 'Curieux·se', 4: 'Oui', 5: "J'adore" };
-  const UNLOCK = 15; // réponses nécessaires pour ouvrir le niveau suivant (mode progressif)
+  const UNLOCK = 20; // réponses nécessaires pour ouvrir le niveau suivant (mode progressif)
   const PIN_KEY = 'duo.pin';
   const DEFAULT_WELCOME =
     "Mon amour,\n\n" +
@@ -28,6 +28,11 @@
   let pin = null;         // { mode, buf, first }
   let editing = null;     // id de la réponse en cours de modification
   let confirmOut = false;
+  let deferredInstall = null; // invite d'installation fournie par le navigateur (Android, ordinateur)
+  const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });
+  window.addEventListener('appinstalled', () => { deferredInstall = null; toast('Appli installée'); });
 
   /* ---------- utilitaires ---------- */
   function toast(msg) {
@@ -139,6 +144,45 @@
       <nav class="tabs" aria-label="Navigation"><div>${tab('deck', 'Questions')}${tab('matches', 'Matchs')}${tab('progress', 'Progression')}${tab('settings', 'Réglages')}</div></nav>`;
   }
 
+  function installHTML(dismissible) {
+    if (standalone() || (dismissible && localStorage.getItem('duo.noinstall'))) return '';
+    return `<div class="card sage" style="margin-bottom:16px"><h3>Installer l'appli</h3>
+      <p class="small" style="margin:6px 0 12px">Une icône sur ton écran d'accueil, en plein écran, comme une vraie appli.</p>
+      <button class="btn" data-act="install">Installer sur ce téléphone</button>
+      ${dismissible ? '<button class="btn quiet" data-act="noinstall">Plus tard</button>' : ''}</div>`;
+  }
+
+  function viewInstall() {
+    const ios = `<ol class="steps">
+        <li>Ouvre cette page dans <b>Safari</b> (pas depuis une autre appli).</li>
+        <li>Touche le bouton <b>Partager</b> : le carré avec une flèche vers le haut, en bas de l'écran.</li>
+        <li>Fais défiler et choisis <b>« Sur l'écran d'accueil »</b>.</li>
+        <li>Touche <b>Ajouter</b>. L'icône « Entre nous » apparaît sur ton téléphone.</li></ol>`;
+    const android = `<ol class="steps">
+        <li>Ouvre cette page dans <b>Chrome</b>.</li>
+        <li>Touche le menu <b>⋮</b> en haut à droite.</li>
+        <li>Choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</li>
+        <li>Confirme. L'icône « Entre nous » apparaît sur ton téléphone.</li></ol>`;
+    const remote = session && session.mode === 'remote';
+    app.innerHTML = `<main class="page stack-lg">
+      ${heroHTML("Installer l'appli", 'Trente secondes, sans passer par un magasin d\'applications.')}
+      ${isIOS ? `<div><h2>Sur iPhone</h2>${ios}</div>` : `<div><h2>Sur Android</h2>${android}</div><div><h2>Sur iPhone</h2>${ios}</div>`}
+      ${remote ? `<div class="card rose"><h3>Avant d'installer sur iPhone</h3>
+        <p class="small" style="margin:8px 0 12px">L'appli installée ne reprend pas la session de Safari. Copie ton lien personnel, puis, dans l'appli installée, choisis « J'ai déjà un espace » et colle-le.</p>
+        <button class="btn ghost" data-act="mylink">Copier mon lien personnel</button></div>` : ''}
+      <button class="btn ghost" data-act="go" data-v="${session ? 'deck' : 'landing'}">Retour</button></main>`;
+  }
+
+  function viewRestore() {
+    app.innerHTML = `<main class="page stack-lg">
+      ${heroHTML('Retrouver mon espace', 'Colle ici ton lien personnel (Réglages → Copier mon lien personnel).')}
+      <form class="stack" data-form="restore">
+        <div><label for="k">Ton lien personnel</label><input id="k" name="link" type="text" autocomplete="off" required></div>
+        <button class="btn" type="submit">Continuer</button>
+        <button class="btn quiet" type="button" data-act="go" data-v="landing">Retour</button>
+      </form></main>`;
+  }
+
   /* ---------- écrans hors session ---------- */
   function viewLanding() {
     const cfg = API.configured;
@@ -147,8 +191,10 @@
       ${explainHTML('', "Cette appli est une invitation à mieux se connaître, tout en douceur.\n\nChacun répond de son côté à des propositions. On ne découvre que celles qui nous font envie à tous les deux. Le reste demeure secret, pour toujours.")}
       <div class="stack">
         ${cfg ? `<button class="btn" data-act="go" data-v="create">Créer notre espace</button>
-                 <button class="btn ghost" data-act="go" data-v="join">J'ai reçu un code</button>` : `<p class="small muted center">La synchronisation entre deux téléphones n'est pas encore activée (voir le fichier README).</p>`}
+                 <button class="btn ghost" data-act="go" data-v="join">J'ai reçu un code</button>
+                 <button class="btn quiet" data-act="go" data-v="restore">J'ai déjà un espace</button>` : `<p class="small muted center">La synchronisation entre deux téléphones n'est pas encore activée (voir le fichier README).</p>`}
         <button class="btn ${cfg ? 'quiet' : ''}" data-act="go" data-v="createLocal">Essayer sur cet appareil</button>
+        ${standalone() ? '' : '<button class="btn quiet" data-act="install">Installer l\'appli sur ce téléphone</button>'}
         <p class="small muted center">Réservé aux adultes.</p>
       </div></main>`;
   }
@@ -211,7 +257,7 @@
         <button class="btn" data-act="tab" data-v="matches">Voir nos matchs</button>`;
     } else {
       const q = current;
-      inner = `
+      inner = `${installHTML(true)}
         ${!state.partner ? `<div class="card sage small" style="margin-bottom:16px">Ta moitié n'a pas encore rejoint l'espace. Tu peux déjà répondre : les matchs apparaîtront ensuite. <button class="linkbtn" data-act="share">Renvoyer l'invitation</button></div>` : ''}
         <div class="card qcard">
           <div>${tagHTML(q)}${q.fromLater ? ' <span class="tag" style="background:var(--line);color:var(--soft)">Mise de côté</span>' : ''}</div>
@@ -340,6 +386,7 @@
           <button class="btn ghost" data-act="pinset">${hasPin ? 'Changer le code' : 'Définir un code'}</button>
           ${hasPin ? '<button class="btn quiet" data-act="pinoff">Retirer le code</button>' : ''}</div>
 
+        ${installHTML(false)}
         <button class="btn ghost" data-act="tab" data-v="explain">Revoir la page d'explication</button>
         <button class="btn danger" data-act="logout">${confirmOut ? 'Confirmer : quitter cet espace sur cet appareil' : (local ? "Terminer l'essai" : 'Se déconnecter de cet appareil')}</button>
       </div>`);
@@ -375,10 +422,12 @@
   function render() {
     window.scrollTo(0, 0);
     if (pin) return viewPin();
+    if (view === 'install') return viewInstall();
     if (!session) {
       if (view === 'create') return viewCreate(false);
       if (view === 'createLocal') return viewCreate(true);
       if (view === 'join') return viewJoin();
+      if (view === 'restore') return viewRestore();
       if (view === 'invite' && invite) return viewInvite();
       return viewLanding();
     }
@@ -435,6 +484,15 @@
       try { await api().setAnswer(session, qid, null); await refresh(); render(); } catch (e) { toast(e.message); }
     },
     share,
+    async install() {
+      if (deferredInstall) {
+        const ev = deferredInstall; deferredInstall = null;
+        ev.prompt(); try { await ev.userChoice; } catch (e) {}
+        return render();
+      }
+      view = 'install'; render();
+    },
+    noinstall() { localStorage.setItem('duo.noinstall', '1'); render(); },
     async mylink() {
       const url = location.origin + location.pathname + '?k=' + session.token;
       try { await navigator.clipboard.writeText(url); toast('Lien personnel copié'); } catch (e) { toast(url); }
@@ -487,6 +545,12 @@
       invite = Object.assign({ code }, inv); view = 'invite'; render();
     },
     async join(f) { const r = await API.remote.joinCouple(invite.code, f.name.value); await enter({ mode: 'remote', token: r.token }); },
+    async restore(f) {
+      const m = f.link.value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+      if (!m) throw new Error('Lien personnel non reconnu');
+      try { await enter({ mode: 'remote', token: m[0] }); }
+      catch (e) { API.clearSession(); session = null; throw new Error('Lien personnel inconnu'); }
+    },
     async addq(f) { await api().addQuestion(session, f.text.value.trim(), f.kind.value); await refresh(); render(); toast('Question ajoutée pour vous deux'); },
     async welcome(f) { await api().setWelcome(session, f.welcome.value); state.welcome = f.welcome.value; toast("Mot d'accueil enregistré"); },
     async pinreset(f) {
