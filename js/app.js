@@ -1,7 +1,10 @@
 (function () {
   'use strict';
   const API = window.API, CATS = window.CATS, QDATA = window.QDATA, IDEAS = window.IDEAS;
-  CATS.cu = { label: 'Vos questions', kind: 'q', level: 0 };
+  const NOTES = window.NOTES || {}, CAT_NOTES = window.CAT_NOTES || {};
+  const PAIR = {}; (window.PAIRS || []).forEach((p) => { PAIR[p[0]] = p[1]; PAIR[p[1]] = p[0]; });
+  const SOFT_START = 10; // les premières questions ne sont jamais intimes
+  const CAT_KEYS = ['so', 'ma', 'pr', 'co', 'i1', 'i2', 'i3', 'i4'];
 
   const app = document.getElementById('app');
   const toastEl = document.getElementById('toast');
@@ -60,12 +63,15 @@
     Object.keys(QDATA).forEach((cat) => QDATA[cat].forEach((text, i) => {
       questions.push({ id: cat + String(i + 1).padStart(2, '0'), cat, text, kind: CATS[cat].kind, level: CATS[cat].level });
     }));
-    (state.custom || []).forEach((c) => questions.push({ id: 'x:' + c.id, cat: 'cu', text: c.text, kind: c.kind, level: c.kind === 'i' ? 1 : 0 }));
+    // Une question personnelle ressemble à n'importe quelle autre : seul(e) son auteur(e) la reconnaît.
+    (state.custom || []).forEach((c) => { const cat = CATS[c.cat] ? c.cat : 'so';
+      questions.push({ id: 'x:' + c.id, cat, text: c.text, kind: CATS[cat].kind, level: CATS[cat].level, mine: !!c.mine }); });
     qmap = {}; questions.forEach((q) => { qmap[q.id] = q; });
   }
 
   async function refresh() {
     state = await api().getState(session);
+    state.notes = state.notes || {};
     buildQuestions();
   }
 
@@ -79,19 +85,42 @@
 
   function pick() {
     const p = prefs(); const later = new Set(p.later); const max = unlockedLevel();
-    const pool = questions.filter((q) => state.answers[q.id] == null && (q.kind === 'q' || q.level <= max));
+    let pool = questions.filter((q) => state.answers[q.id] == null && (q.kind === 'q' || q.level <= max));
+    // Démarrage en douceur : rien d'intime avant d'avoir répondu à quelques questions du quotidien.
+    if (Object.keys(state.answers).length < SOFT_START) { const soft = pool.filter((q) => q.kind === 'q'); if (soft.length) pool = soft; }
     const fresh = pool.filter((q) => !later.has(q.id));
     const src = fresh.length ? fresh : pool;
     if (!src.length) return null;
-    const want = lastKind === 'q' ? 'i' : 'q';
-    let cands = src.filter((q) => q.kind === want);
-    if (!cands.length) cands = src;
+    let cands = src;
+    if (p.mode === 'progressif') { // alterne quotidien / intime ; en mode libre, tirage entièrement aléatoire
+      const want = lastKind === 'q' ? 'i' : 'q';
+      cands = src.filter((q) => q.kind === want);
+      if (!cands.length) cands = src;
+    }
     const q = cands[Math.floor(Math.random() * cands.length)];
     lastKind = q.kind;
     return Object.assign({ fromLater: !fresh.length }, q);
   }
 
   const unseenCount = () => { const seen = new Set(prefs().seen); return state.matches.filter((m) => !seen.has(m.q)).length; };
+
+  function helpFor(q) {
+    let t = NOTES[q.id] || CAT_NOTES[q.cat] || '';
+    const o = PAIR[q.id];
+    if (o && qmap[o]) t += ` Cette proposition a son miroir : « ${qmap[o].text} ». Vous matchez si l'un a envie de l'une et l'autre de l'autre.`;
+    return t;
+  }
+  const noteBox = (value, open) => `<details class="notebox" ${open ? 'open' : ''}><summary>Avant de répondre, glisser un mot (lu seulement en cas de match)</summary>
+    <textarea id="note" maxlength="300" placeholder="Ex. : J'y pense depuis longtemps…" aria-label="Mot révélé en cas de match">${esc(value || '')}</textarea></details>`;
+  const todayKey = () => new Date().toDateString();
+  function addFormHTML() {
+    if (!state.can_add) return `<p class="small muted" style="margin-top:8px">Tu as déjà proposé ta question aujourd'hui. Reviens demain pour la suivante.</p>`;
+    return `<form class="stack" style="margin-top:12px" data-form="addq">
+      <div><label for="qt">Ta proposition du jour</label><input id="qt" name="text" type="text" maxlength="240" placeholder="Ex. : Partir un week-end à la mer" required></div>
+      <div><label for="qk">Thème</label><select id="qk" name="cat">${CAT_KEYS.map((k) => `<option value="${k}">${CATS[k].kind === 'i' ? 'Intime · ' : ''}${esc(CATS[k].label)}</option>`).join('')}</select></div>
+      <button class="btn ghost" type="submit">Ajouter ma question</button>
+      <p class="small muted">Une seule par jour. Ta moitié la verra passer comme n'importe quelle autre question, sans savoir qu'elle vient de toi.</p></form>`;
+  }
 
   /* ---------- briques d'affichage ---------- */
   const tagHTML = (q) => `<span class="tag ${q.kind === 'i' ? 'i' : ''}">${esc(CATS[q.cat].label)}</span>`;
@@ -108,7 +137,7 @@
           <li><b>Chacun répond de son côté.</b> Des propositions défilent : des idées de sorties, de vie à deux, de projets, et d'autres plus intimes. Elles sont mélangées, moitié-moitié.</li>
           <li><b>Tu nuances ton envie.</b> Pas seulement oui ou non, mais cinq réponses possibles.
             <div class="scale-demo"><span class="v1">Non</span><span class="v2">Plutôt non</span><span class="v3">Curieux·se</span><span class="v4">Oui</span><span class="v5">J'adore</span></div></li>
-          <li><b>On découvre seulement ce qu'on partage.</b> Quand nous sommes tous les deux au moins curieux, la proposition apparaît dans nos matchs, avec une idée pour passer à l'action.</li>
+          <li><b>On découvre seulement ce qu'on partage.</b> Quand nous sommes tous les deux au moins curieux, la proposition apparaît dans nos matchs, avec une idée pour passer à l'action. Tu peux aussi y glisser un petit mot : il ne sera lu qu'en cas de match.</li>
         </ol>
       </div>
       <div class="card sage">
@@ -256,14 +285,20 @@
       inner = `<div class="empty"><h2>Tu as répondu à tout</h2><p style="margin-top:10px">${max < 4 ? '' : 'Bravo ! '}Tu peux ajouter vos propres questions dans les réglages, ou revoir tes réponses dans la progression.</p></div>
         <button class="btn" data-act="tab" data-v="matches">Voir nos matchs</button>`;
     } else {
-      const q = current;
+      const q = current; const done = Object.keys(state.answers).length;
       inner = `${installHTML(true)}
         ${!state.partner ? `<div class="card sage small" style="margin-bottom:16px">Ta moitié n'a pas encore rejoint l'espace. Tu peux déjà répondre : les matchs apparaîtront ensuite. <button class="linkbtn" data-act="share">Renvoyer l'invitation</button></div>` : ''}
+        ${state.can_add && done >= SOFT_START && localStorage.getItem('duo.askday') !== todayKey() ? `<div class="card rose" style="margin-bottom:16px"><h3>Ta question du jour</h3>
+          <p class="small" style="margin:6px 0 12px">Chaque jour, tu peux glisser une proposition de ton cru parmi les questions. Ta moitié ne saura pas qu'elle vient de toi.</p>
+          <button class="btn" data-act="tab" data-v="addq">Proposer une question</button><button class="btn quiet" data-act="skipday">Pas aujourd'hui</button></div>` : ''}
         <div class="card qcard">
-          <div>${tagHTML(q)}${q.fromLater ? ' <span class="tag" style="background:var(--line);color:var(--soft)">Mise de côté</span>' : ''}</div>
-          <div><div class="prompt">Est-ce que ça te dirait ?</div><div class="qtext">${esc(q.text)}</div></div>
+          <div class="rowline"><div>${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${q.fromLater ? ' <span class="tag" style="background:var(--line);color:var(--soft)">Mise de côté</span>' : ''}</div>
+            <button class="helpbtn" data-act="help" aria-label="Expliquer cette proposition" aria-expanded="false">?</button></div>
+          <div><div class="prompt">Est-ce que ça te dirait ?</div><div class="qtext">${esc(q.text)}</div>
+            <div id="help" class="helpbox" hidden>${esc(helpFor(q))}</div></div>
         </div>
         ${choicesHTML(q.id, null, false)}
+        ${noteBox('', false)}
         <button class="btn quiet" data-act="later" style="margin-top:8px">Plus tard</button>
         <p class="small muted center" style="margin-top:4px">Ta réponse reste secrète, sauf si vous en avez envie tous les deux.</p>`;
     }
@@ -285,12 +320,15 @@
   function matchHTML(m, isNew) {
     const q = qmap[m.q]; if (!q) return '';
     return `<div class="card match">
-      ${tagHTML(q)}${isNew ? '<span class="new-dot" title="Nouveau"></span><span class="small muted"> nouveau</span>' : ''}
+      ${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${isNew ? '<span class="new-dot" title="Nouveau"></span><span class="small muted"> nouveau</span>' : ''}
       <div class="qtext">${esc(q.text)}</div>
       <div class="levels">
         <span class="chip v${m.mine}">Toi : ${LABELS[m.mine]}</span>
         <span class="chip v${m.theirs}">${esc(state.partner.name)} : ${LABELS[m.theirs]}</span>
       </div>
+      ${m.tq && m.tq !== m.q && qmap[m.tq] ? `<p class="small muted" style="margin:8px 0 0">De son côté, ${esc(state.partner.name)} a répondu à : « ${esc(qmap[m.tq].text)} »</p>` : ''}
+      ${m.note ? `<div class="mnote"><b>Un mot de ${esc(state.partner.name)}</b><br>${esc(m.note)}</div>` : ''}
+      ${state.notes[m.q] ? `<p class="small muted" style="margin:8px 0 0">Ton mot : ${esc(state.notes[m.q])}</p>` : ''}
       <div class="idea"><b>Idée.</b> ${esc(ideaFor(m, q))}</div>
     </div>`;
   }
@@ -340,7 +378,7 @@
     const item = (q) => {
       const v = state.answers[q.id];
       return `<li>${tagHTML(q)}<div style="margin:6px 0">${esc(q.text)}</div>
-        ${editing === q.id ? choicesHTML(q.id, v, true) + `<button class="linkbtn" data-act="clear" data-q="${esc(q.id)}">Effacer ma réponse</button>` :
+        ${editing === q.id ? choicesHTML(q.id, v, true) + noteBox(state.notes[q.id], true) + `<div class="rowline">${v ? `<button class="linkbtn" data-act="savenote" data-q="${esc(q.id)}">Enregistrer le mot</button>` : '<span></span>'}<button class="linkbtn" data-act="clear" data-q="${esc(q.id)}">Effacer ma réponse</button></div>` :
           `<div class="rowline"><span class="chip v${v || 1}">${v ? LABELS[v] : 'Mise de côté'}</span><button class="linkbtn" data-act="edit" data-q="${esc(q.id)}">${v ? 'Modifier' : 'Répondre'}</button></div>`}</li>`;
     };
     app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="progress">← Progression</button><h1>Mes réponses</h1>
@@ -352,7 +390,7 @@
 
   function viewSettings() {
     const p = prefs(); const hasPin = !!localStorage.getItem(PIN_KEY); const local = session.mode === 'local';
-    const customs = state.custom || [];
+    const customs = (state.custom || []).filter((c) => c.mine);
     app.innerHTML = shell(`<h1>Réglages</h1>
       <div class="stack" style="margin-top:18px">
         <div class="card"><h3>Rythme des questions</h3>
@@ -370,12 +408,9 @@
               <button class="btn ghost" style="margin-top:12px" data-act="mylink">Copier mon lien personnel</button>
               <p class="small muted" style="margin:8px 0 0">Ton lien personnel te permet de retrouver tes réponses sur un autre appareil. Garde-le pour toi.</p>`}</div>
 
-        <div class="card"><h3>Vos propres questions</h3>
-          <form class="stack" style="margin-top:12px" data-form="addq">
-            <div><label for="qt">Une proposition à ajouter</label><input id="qt" name="text" type="text" maxlength="240" placeholder="Ex. : Partir un week-end à la mer" required></div>
-            <div><label for="qk">Type</label><select id="qk" name="kind"><option value="q">Quotidien</option><option value="i">Intime</option></select></div>
-            <button class="btn ghost" type="submit">Ajouter</button></form>
-          ${customs.length ? `<ul class="list" style="margin-top:8px">${customs.map((c) => `<li class="rowline"><span>${esc(c.text)}</span>${c.mine ? `<button class="linkbtn" data-act="delq" data-id="${esc(c.id)}">Supprimer</button>` : ''}</li>`).join('')}</ul>` : ''}</div>
+        <div class="card"><h3>Ta question du jour</h3>
+          ${addFormHTML()}
+          ${customs.length ? `<h3 style="margin-top:18px;font-size:.95rem">Tes questions ajoutées</h3><ul class="list">${customs.map((c) => `<li class="rowline"><span>${esc(c.text)}</span><button class="linkbtn" data-act="delq" data-id="${esc(c.id)}">Supprimer</button></li>`).join('')}</ul>` : ''}</div>
 
         ${state.me.role === 1 ? `<div class="card"><h3>Ton mot d'accueil</h3>
           <form class="stack" style="margin-top:12px" data-form="welcome"><textarea name="welcome" maxlength="2000" aria-label="Mot d'accueil">${esc(state.welcome || DEFAULT_WELCOME)}</textarea>
@@ -390,6 +425,10 @@
         <button class="btn ghost" data-act="tab" data-v="explain">Revoir la page d'explication</button>
         <button class="btn danger" data-act="logout">${confirmOut ? 'Confirmer : quitter cet espace sur cet appareil' : (local ? "Terminer l'essai" : 'Se déconnecter de cet appareil')}</button>
       </div>`);
+  }
+
+  function viewAddq() {
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="deck">← Questions</button><h1>Ta question du jour</h1>${addFormHTML()}`);
   }
 
   function viewExplain() {
@@ -432,7 +471,7 @@
       return viewLanding();
     }
     if (!prefs().mode) return viewMode();
-    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, share: viewShare }[view] || viewDeck)();
+    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, share: viewShare }[view] || viewDeck)();
   }
 
   async function enter(s, firstView) {
@@ -462,16 +501,30 @@
     async answer(el) {
       const qid = el.dataset.q, v = Number(el.dataset.v);
       const before = new Set(state.matches.map((m) => m.q));
+      const noteEl = document.getElementById('note');
+      const note = noteEl ? noteEl.value.trim() : (state.notes[qid] || '');
       state.answers[qid] = v;
+      if (note) state.notes[qid] = note; else delete state.notes[qid];
       setPrefs({ later: prefs().later.filter((x) => x !== qid) });
       if (view === 'deck') current = null;
       editing = null; render();
       try {
-        await api().setAnswer(session, qid, v);
+        await api().setAnswer(session, qid, v, note);
         await refresh();
         if (state.matches.some((m) => m.q === qid) && !before.has(qid)) { toast('Nouveau match à découvrir'); }
         if (view !== 'deck') render(); else document.querySelector('.tabs') && (document.querySelector('.tabs').outerHTML = shellTabs());
       } catch (e) { toast(e.message); }
+    },
+    help(el) {
+      const box = document.getElementById('help'); if (!box) return;
+      box.hidden = !box.hidden; el.setAttribute('aria-expanded', String(!box.hidden));
+    },
+    skipday() { localStorage.setItem('duo.askday', todayKey()); render(); },
+    async savenote(el) {
+      const qid = el.dataset.q; const note = document.getElementById('note').value.trim();
+      if (note) state.notes[qid] = note; else delete state.notes[qid];
+      await api().setAnswer(session, qid, state.answers[qid], note);
+      editing = null; await refresh(); render(); toast(note ? 'Mot enregistré' : 'Mot retiré');
     },
     later() {
       if (!current) return;
@@ -480,7 +533,7 @@
     },
     edit(el) { editing = el.dataset.q; viewAnswers(); },
     async clear(el) {
-      const qid = el.dataset.q; delete state.answers[qid]; editing = null; render();
+      const qid = el.dataset.q; delete state.answers[qid]; delete state.notes[qid]; editing = null; render();
       try { await api().setAnswer(session, qid, null); await refresh(); render(); } catch (e) { toast(e.message); }
     },
     share,
@@ -551,7 +604,7 @@
       try { await enter({ mode: 'remote', token: m[0] }); }
       catch (e) { API.clearSession(); session = null; throw new Error('Lien personnel inconnu'); }
     },
-    async addq(f) { await api().addQuestion(session, f.text.value.trim(), f.kind.value); await refresh(); render(); toast('Question ajoutée pour vous deux'); },
+    async addq(f) { await api().addQuestion(session, f.text.value.trim(), f.cat.value); await refresh(); if (view === 'addq') view = 'deck'; render(); toast('Question ajoutée parmi les autres'); },
     async welcome(f) { await api().setWelcome(session, f.welcome.value); state.welcome = f.welcome.value; toast("Mot d'accueil enregistré"); },
     async pinreset(f) {
       const typed = f.code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');

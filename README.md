@@ -5,6 +5,10 @@ Une web app à deux : chacun répond de son côté à des propositions (quotidie
 - 400 propositions originales : 200 du quotidien (sorties, maison, projets, communication) et 200 intimes sur 4 niveaux (doux, sensuel, épicé, très osé)
 - 5 réponses : Non, Plutôt non, Curieux·se, Oui, J'adore
 - Match dès que les deux sont au moins « Curieux·se » ; le niveau d'envie de chacun est affiché, avec une idée pour passer à l'action
+- Propositions miroir (donner / recevoir) : le match se fait en croisé
+- Un mot personnel peut accompagner une réponse : il n'est lu qu'en cas de match
+- Une question personnelle par jour et par personne, anonyme pour l'autre
+- Bulle « ? » qui explique chaque proposition
 - Un « Non » ou « Plutôt non » n'est jamais révélé
 - Page d'accueil qui explique la démarche à la personne invitée, avec un mot personnel modifiable
 - Rythme libre ou progressif, bouton « Plus tard », réponses modifiables, questions personnalisées, progression, code PIN, installable sur téléphone
