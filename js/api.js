@@ -31,48 +31,54 @@
     getInvite: (code) => rpc('get_invite', { p_code: code }),
     joinCouple: (code, name) => rpc('join_couple', { p_code: code, p_name: name }),
     getState: (s) => rpc('get_state', { p_token: s.token }),
-    setAnswer: (s, q, v) => rpc('set_answer', { p_token: s.token, p_qid: q, p_value: v }),
-    addQuestion: (s, text, kind) => rpc('add_question', { p_token: s.token, p_text: text, p_kind: kind }),
+    setAnswer: (s, q, v, note) => rpc('set_answer', { p_token: s.token, p_qid: q, p_value: v, p_note: note || null }),
+    addQuestion: (s, text, cat) => rpc('add_question', { p_token: s.token, p_text: text, p_cat: cat }),
     deleteQuestion: (s, id) => rpc('delete_question', { p_token: s.token, p_id: id }),
     setWelcome: (s, text) => rpc('set_welcome', { p_token: s.token, p_text: text })
   };
 
   /* Essai local : les deux partenaires partagent le même appareil. */
-  const db = () => readJSON(LOCAL_KEY, null);
+  const db = () => { const d = readJSON(LOCAL_KEY, null); if (d && !d.notes) d.notes = [{}, {}]; return d; };
+  const today = () => new Date().toDateString();
+  const pairOf = (q) => { const p = (window.PAIRS || []).find((x) => x[0] === q || x[1] === q); return p ? (p[0] === q ? p[1] : p[0]) : q; };
   const local = {
     async createCouple(name, welcome, partnerName) {
-      writeJSON(LOCAL_KEY, { names: [name, partnerName || 'Partenaire'], answers: [{}, {}], custom: [], welcome });
+      writeJSON(LOCAL_KEY, { names: [name, partnerName || 'Partenaire'], answers: [{}, {}], notes: [{}, {}], custom: [], welcome });
       return { code: 'ESSAI', token: 0 };
     },
     async getState(s) {
       const d = db(); const me = s.token; const other = 1 - me;
       const matches = [];
       Object.keys(d.answers[me]).forEach((q) => {
-        const a = d.answers[me][q], b = d.answers[other][q];
-        if (a >= 3 && b >= 3) matches.push({ q, mine: a, theirs: b });
+        const tq = pairOf(q); const a = d.answers[me][q], b = d.answers[other][tq];
+        if (a >= 3 && b >= 3) matches.push({ q, mine: a, tq, theirs: b, note: d.notes[other][tq] || null });
       });
       return {
         me: { name: d.names[me], role: me + 1 },
         partner: { name: d.names[other] },
         code: 'ESSAI', welcome: d.welcome,
         answers: Object.assign({}, d.answers[me]),
+        notes: Object.assign({}, d.notes[me]),
         matches,
-        custom: d.custom.map((c) => ({ id: c.id, text: c.text, kind: c.kind, mine: c.author === me }))
+        custom: d.custom.map((c) => ({ id: c.id, text: c.text, cat: c.cat || 'so', mine: c.author === me })),
+        can_add: !d.custom.some((c) => c.author === me && c.day === today())
       };
     },
-    async setAnswer(s, q, v) {
+    async setAnswer(s, q, v, note) {
       const d = db();
-      if (v == null) delete d.answers[s.token][q]; else d.answers[s.token][q] = v;
+      if (v == null) { delete d.answers[s.token][q]; delete d.notes[s.token][q]; }
+      else { d.answers[s.token][q] = v; if (note) d.notes[s.token][q] = note; else delete d.notes[s.token][q]; }
       writeJSON(LOCAL_KEY, d);
     },
-    async addQuestion(s, text, kind) {
+    async addQuestion(s, text, cat) {
       const d = db(); const id = 'l' + Date.now();
-      d.custom.push({ id, text, kind, author: s.token }); writeJSON(LOCAL_KEY, d); return id;
+      if (d.custom.some((c) => c.author === s.token && c.day === today())) throw new Error('Tu as déjà proposé ta question du jour. Reviens demain !');
+      d.custom.push({ id, text, cat, author: s.token, day: today() }); writeJSON(LOCAL_KEY, d); return id;
     },
     async deleteQuestion(s, id) {
       const d = db();
       d.custom = d.custom.filter((c) => c.id !== id);
-      d.answers.forEach((a) => delete a['x:' + id]);
+      d.answers.forEach((a) => delete a['x:' + id]); d.notes.forEach((a) => delete a['x:' + id]);
       writeJSON(LOCAL_KEY, d);
     },
     async setWelcome(s, text) { const d = db(); d.welcome = text; writeJSON(LOCAL_KEY, d); }

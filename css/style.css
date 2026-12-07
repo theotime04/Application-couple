@@ -106,6 +106,18 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--t
 .choices.row { grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .choices.row .choice { min-height: 44px; font-size: .68rem; padding: 4px 2px; border-radius: 10px; }
 
+.tag.mine { background: var(--gold); color: #3B2A24; }
+.helpbtn { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; border-radius: 50%; border: 1.5px solid var(--rose-deep); color: var(--terra-dark); font-family: var(--serif); font-weight: 700; font-size: 1.1rem; }
+.helpbox { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--sage-soft); font-size: .92rem; line-height: 1.5; }
+.notebox { margin-top: 12px; }
+.notebox summary { cursor: pointer; color: var(--terra-dark); font-weight: 600; font-size: .9rem; padding: 10px 0; text-align: center; list-style: none; }
+.notebox summary::-webkit-details-marker { display: none; }
+.notebox summary::before { content: "＋ "; }
+.notebox[open] summary::before { content: "－ "; }
+.notebox textarea { min-height: 84px; }
+.mnote { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--rose); font-family: var(--serif); line-height: 1.5; }
+.mnote b { font-family: var(--sans); font-size: .78rem; letter-spacing: .03em; color: var(--terra-dark); }
+
 /* Matchs */
 .section-title { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 0 10px; }
 .section-title span { color: var(--soft); font-size: .85rem; }
