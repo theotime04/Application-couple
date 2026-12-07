@@ -2,7 +2,7 @@
 
 Une web app à deux : chacun répond de son côté à des propositions (quotidien et intimité, moitié-moitié) et le couple ne découvre que ce qui fait envie aux deux.
 
-- 228 questions originales au nouveau format (vraie question, scénario ou choix entre deux options), chacune avec une ligne de détail ; objectif : 600
+- 413 questions originales au nouveau format (vraie question, scénario ou choix entre deux options), chacune avec une ligne de détail ; objectif : 600
 - Configurateur de situation (logement, ancienneté, âges des enfants) : les questions s'y adaptent, les deux partenaires voient et modifient la même situation
 - 5 réponses : Non, Plutôt non, Curieux·se, Oui, J'adore
 - Match dès que les deux sont au moins « Curieux·se » ; le niveau d'envie de chacun est affiché, avec une idée pour passer à l'action
