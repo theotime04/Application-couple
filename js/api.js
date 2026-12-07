@@ -28,7 +28,8 @@
 
   const fnUrl = () => cfg.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/notify';
   const remote = {
-    createCouple: (name, welcome) => rpc('create_couple', { p_name: name, p_welcome: welcome }),
+    createCouple: (name, welcome, config) => rpc('create_couple', { p_name: name, p_welcome: welcome, p_config: config || null }),
+    setConfig: (s, config) => rpc('set_config', { p_token: s.token, p_config: config }),
     getInvite: (code) => rpc('get_invite', { p_code: code }),
     joinCouple: (code, name) => rpc('join_couple', { p_code: code, p_name: name }),
     getState: (s) => rpc('get_state', { p_token: s.token }),
@@ -54,8 +55,9 @@
   const today = () => new Date().toDateString();
   const pairOf = (q) => { const p = (window.PAIRS || []).find((x) => x[0] === q || x[1] === q); return p ? (p[0] === q ? p[1] : p[0]) : q; };
   const local = {
-    async createCouple(name, welcome, partnerName) {
-      writeJSON(LOCAL_KEY, { names: [name, partnerName || 'Partenaire'], answers: [{}, {}], notes: [{}, {}], custom: [], welcome });
+    async createCouple(name, welcome, partnerName, config) {
+      writeJSON(LOCAL_KEY, { names: [name, partnerName || 'Partenaire'], answers: [{}, {}], notes: [{}, {}], custom: [], welcome,
+        config: config ? Object.assign({}, config, { by: name, at: new Date().toISOString() }) : null });
       return { code: 'ESSAI', token: 0 };
     },
     async getState(s) {
@@ -63,7 +65,7 @@
       const matches = [];
       Object.keys(d.answers[me]).forEach((q) => {
         const tq = pairOf(q); const a = d.answers[me][q], b = d.answers[other][tq];
-        if (a >= 3 && b >= 3) {
+        if (q.startsWith('c_') ? (a === b && (a === 1 || a === 2)) : (a >= 3 && b >= 3)) {
           const key = me === 0 ? q : tq; const mm = d.meta[key] || { done_at: null, pins: [false, false], msgs: [] };
           matches.push({ q, mine: a, tq, theirs: b, note: d.notes[other][tq] || null, key, done_at: mm.done_at,
             pin_mine: mm.pins[me], pin_theirs: mm.pins[other], msgs: mm.msgs.map((x) => ({ mine: x.a === me, body: x.body, at: x.at })) });
@@ -72,7 +74,7 @@
       return {
         me: { name: d.names[me], role: me + 1 },
         partner: { name: d.names[other] },
-        code: 'ESSAI', welcome: d.welcome,
+        code: 'ESSAI', welcome: d.welcome, config: d.config || null,
         answers: Object.assign({}, d.answers[me]),
         notes: Object.assign({}, d.notes[me]),
         matches,
@@ -105,7 +107,8 @@
     },
     async postMessage(s, key, body) { const d = db(); metaOf(d, key).msgs.push({ a: s.token, body, at: new Date().toISOString() }); writeJSON(LOCAL_KEY, d); },
     async deleteMe() { localStorage.removeItem(LOCAL_KEY); },
-    notify() { return Promise.resolve(); }
+    notify() { return Promise.resolve(); },
+    async setConfig(s, config) { const d = db(); d.config = Object.assign({}, config, { by: d.names[s.token], at: new Date().toISOString() }); writeJSON(LOCAL_KEY, d); }
   };
 
   window.API = {

@@ -270,3 +270,27 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--t
 .mrow-flags .new-dot { margin-left: 0; }
 .mrow-lv { display: flex; gap: 3px; flex: none; }
 .mrow-lv i { width: 12px; height: 22px; border-radius: 6px; }
+
+/* Nouveau format de question : détail discret, scénarios, choix */
+.qdetail { font-size: .88rem; line-height: 1.45; color: var(--soft); margin-top: 10px; }
+.qcard .qtext { font-size: 1.32rem; margin-top: 16px; }
+.qcard .qtext.scen { font-size: 1.14rem; font-style: italic; line-height: 1.4; }
+.tag.plain { background: rgba(255, 253, 249, .75); color: var(--soft); border: 1px solid var(--line); }
+.choices.abs { grid-template-columns: 1fr; gap: 8px; }
+.choice.ab { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 60px; padding: 10px 14px; background: var(--card); border: 1.5px solid var(--rose-deep); font-weight: 500; }
+.choice.ab b { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--terra); color: #fff; font-family: var(--serif); }
+.choice.ab.on { background: var(--rose); }
+.choice.dep { min-height: 44px; font-size: .85rem; }
+
+/* Configurateur : votre situation */
+.cfg { border: 0; padding: 0; margin: 0; min-width: 0; }
+.cfg legend { font-weight: 700; font-size: .92rem; padding: 0; margin-bottom: 8px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { margin: 0; font-weight: 500; cursor: pointer; }
+.opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.opt span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); font-size: .9rem; }
+.opt input:checked + span { background: var(--terra); border-color: var(--terra); color: #fff; font-weight: 600; }
+.opt input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+.cfglist { margin: 10px 0; padding-left: 18px; font-size: .92rem; }
+.cfglist li { margin: 3px 0; }
+.qcard { min-height: 0; justify-content: flex-start; }

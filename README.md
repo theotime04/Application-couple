@@ -2,7 +2,8 @@
 
 Une web app à deux : chacun répond de son côté à des propositions (quotidien et intimité, moitié-moitié) et le couple ne découvre que ce qui fait envie aux deux.
 
-- 430 propositions originales : 200 du quotidien (sorties, maison, projets, communication) et 230 intimes sur 4 niveaux (doux, sensuel, épicé, très osé)
+- 228 questions originales au nouveau format (vraie question, scénario ou choix entre deux options), chacune avec une ligne de détail ; objectif : 600
+- Configurateur de situation (logement, ancienneté, âges des enfants) : les questions s'y adaptent, les deux partenaires voient et modifient la même situation
 - 5 réponses : Non, Plutôt non, Curieux·se, Oui, J'adore
 - Match dès que les deux sont au moins « Curieux·se » ; le niveau d'envie de chacun est affiché, avec une idée pour passer à l'action
 - Propositions miroir (donner / recevoir) : le match se fait en croisé
@@ -47,7 +48,7 @@ La fonction Edge `supabase/functions/notify` envoie les notifications au partena
 
 | Fichier | Rôle |
 | --- | --- |
-| `js/questions.js` | Les 430 propositions et les idées d'action (modifiable librement) |
+| `js/questions.js` | Les questions, une par ligne, avec leur ciblage (format expliqué en tête de fichier) |
 | `js/app.js` | Écrans et logique |
 | `js/api.js` | Accès Supabase et mode essai |
 | `supabase/schema.sql` | Tables et fonctions sécurisées |

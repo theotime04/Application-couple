@@ -1,10 +1,14 @@
 (function () {
   'use strict';
   const API = window.API, CATS = window.CATS, QDATA = window.QDATA, IDEAS = window.IDEAS;
-  const NOTES = window.NOTES || {}, CAT_NOTES = window.CAT_NOTES || {};
+  const QLIST = window.QLIST || [];
   const PAIR = {}; (window.PAIRS || []).forEach((p) => { PAIR[p[0]] = p[1]; PAIR[p[1]] = p[0]; });
   const SOFT_START = 10; // les premières questions ne sont jamais intimes
-  const CAT_KEYS = ['so', 'ma', 'pr', 'co', 'i1', 'i2', 'i3', 'i4'];
+  const CAT_KEYS = ['so', 'ma', 'co', 'en', 'i1', 'i2', 'i3', 'i4'];
+  const DEFAULT_CFG = { home: 'E', since: '2', kids: [] };
+  const CFG_LABELS = { home: { E: 'Vous vivez ensemble', S: 'Vous vivez chacun chez soi', D: 'Vous vivez à distance' },
+    since: { 1: 'Ensemble depuis moins de 2 ans', 2: 'Ensemble depuis 2 à 7 ans', 3: 'Ensemble depuis plus de 7 ans' },
+    kids: { b: '0 à 2 ans', p: '3 à 5 ans', e: '6 à 11 ans', a: '12 à 17 ans' } };
   const STYLE = window.CAT_STYLE || {};
   const BIO_KEY = 'duo.bio';
   let tonight = null;     // match tiré au sort pour « Ce soir »
@@ -66,15 +70,32 @@
     return 'h' + hash('duo:' + text);
   }
 
+  // Une question est-elle adaptée à la situation du couple ?
+  function fits(q, cfg) {
+    const c = cfg || DEFAULT_CFG; const k = c.kids || []; const cond = q.cond || [];
+    for (const o of cond) {
+      if (o === 'hE' && c.home !== 'E') return false;
+      if (o === 'hX' && c.home === 'E') return false;
+      if (o === 'hD' && c.home !== 'D') return false;
+      if (o === 'a1' && c.since !== '1') return false;
+      if (o === 'a3' && c.since !== '3') return false;
+      if (o === 'k0' && k.length) return false;
+      if (o === 'k+' && !k.length) return false;
+      if (o === 'ks' && (k.includes('b') || k.includes('p'))) return false;
+    }
+    const bands = cond.filter((o) => /^k[bpea]$/.test(o));
+    return !bands.length || bands.some((b) => k.includes(b[1]));
+  }
   function buildQuestions() {
-    questions = [];
-    Object.keys(QDATA).forEach((cat) => QDATA[cat].forEach((text, i) => {
-      questions.push({ id: cat + String(i + 1).padStart(2, '0'), cat, text, kind: CATS[cat].kind, level: CATS[cat].level });
-    }));
+    qmap = {};
+    const all = QLIST.map((q) => Object.assign({ kind: CATS[q.cat].kind, level: CATS[q.cat].level }, q));
+    all.forEach((q) => { qmap[q.id] = q; });
+    // Questions adaptées à votre situation, plus celles auxquelles tu as déjà répondu.
+    questions = all.filter((q) => fits(q, state.config) || state.answers[q.id] != null);
     // Une question personnelle ressemble à n'importe quelle autre : seul(e) son auteur(e) la reconnaît.
     (state.custom || []).forEach((c) => { const cat = CATS[c.cat] ? c.cat : 'so';
-      questions.push({ id: 'x:' + c.id, cat, text: c.text, kind: CATS[cat].kind, level: CATS[cat].level, mine: !!c.mine }); });
-    qmap = {}; questions.forEach((q) => { qmap[q.id] = q; });
+      const q = { id: 'x:' + c.id, cat, type: 'q', text: c.text, detail: '', custom: true, kind: CATS[cat].kind, level: CATS[cat].level, mine: !!c.mine };
+      questions.push(q); qmap[q.id] = q; });
     buildOrder();
   }
 
@@ -87,7 +108,7 @@
       h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16; return h >>> 0; };
     const byRank = (a, b) => rank(a.id) - rank(b.id) || (a.id < b.id ? -1 : 1);
     const custom = questions.filter((q) => q.id.startsWith('x:'));   // questions personnelles : en tête, par ordre d'ajout
-    const builtin = questions.filter((q) => !q.id.startsWith('x:'));
+    const builtin = questions.filter((q) => !q.id.startsWith('x:') && fits(q, state.config));
     seqQ = custom.filter((q) => q.kind === 'q').concat(builtin.filter((q) => q.kind === 'q').sort(byRank));
     const first = {}; (window.PAIRS || []).forEach((p) => { first[p[0]] = p[1]; });
     const second = new Set(Object.values(first));
@@ -131,7 +152,7 @@
   // Mémorise où on en est après une réponse donnée sur la page des questions.
   function track(q, v) {
     const p = prefs(); let cool = p.cool || 0;
-    if (q.kind === 'i' && v != null && v <= 2) cool = COOL;
+    if (q.kind === 'i' && q.type !== 'c' && v != null && v <= 2) cool = COOL;
     else if (q.kind === 'i' && PAIR[q.id] && p.lastId === PAIR[q.id]) cool = Math.max(cool, 2); // deux intimes d'affilée : deux du quotidien ensuite
     else if (q.kind === 'q' && cool > 0) cool--;
     setPrefs({ lastId: q.id, lastKind: q.kind, cool });
@@ -157,7 +178,12 @@
   async function sync() {
     if (document.hidden || !session || !state || pin || !state.me) return;
     try {
+      const cfgBefore = JSON.stringify(state.config);
       await refresh(); announceNew(); announceMessages();
+      if (state.config && JSON.stringify(state.config) !== cfgBefore) {
+        current = null; if (view === 'deck') render();
+        if (state.config.by && state.config.by !== state.me.name) banner(`${state.config.by} a mis à jour votre situation`, 'Les questions s\'adaptent.', () => { view = 'settings'; render(); });
+      }
       if (view === 'matches' || view === 'progress') {
         // On garde le message en cours de saisie et la position dans la page.
         const box = document.querySelector('.msgform input[name=body]'); const typed = box ? box.value : ''; const focused = box && document.activeElement === box;
@@ -176,12 +202,28 @@
   const unseenCount = () => { const seen = new Set(prefs().seen); return state.matches.filter((m) => !seen.has(m.q)).length + unreadTotal(); };
   const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
 
-  function helpFor(q) {
-    let t = NOTES[q.id] || CAT_NOTES[q.cat] || '';
-    const o = PAIR[q.id];
-    if (o && qmap[o]) t += ` Cette proposition a son miroir : « ${qmap[o].text} ». Vous matchez si l'un a envie de l'une et l'autre de l'autre.`;
-    return t;
+  // Libellé d'une réponse (niveau d'envie, ou option choisie pour un choix).
+  const labelOf = (q, v) => (q && q.type === 'c' ? (v === 1 ? q.a : v === 2 ? q.b : 'Ça dépend') : LABELS[v]);
+  const isChoice = (id) => !!(qmap[id] && qmap[id].type === 'c');
+  const cfgOf = () => state.config || DEFAULT_CFG;
+  function configSummary(c) {
+    c = c || DEFAULT_CFG; const kids = (c.kids || []);
+    return [CFG_LABELS.home[c.home], CFG_LABELS.since[c.since],
+      kids.length ? 'Enfants à la maison : ' + ['b', 'p', 'e', 'a'].filter((k) => kids.includes(k)).map((k) => CFG_LABELS.kids[k]).join(', ') : "Pas d'enfant à la maison"];
   }
+  // Champs du configurateur : logement, ancienneté, âges des enfants.
+  function configFields(cfg) {
+    const c = cfg || DEFAULT_CFG;
+    const radio = (name, val, label) => `<label class="opt"><input type="radio" name="${name}" value="${val}" ${c[name] === val ? 'checked' : ''}><span>${label}</span></label>`;
+    const check = (val) => `<label class="opt"><input type="checkbox" name="kids" value="${val}" ${(c.kids || []).includes(val) ? 'checked' : ''}><span>${CFG_LABELS.kids[val]}</span></label>`;
+    return `<fieldset class="cfg"><legend>Vous vivez…</legend><div class="opts">${radio('home', 'E', 'Ensemble')}${radio('home', 'S', 'Chacun chez soi')}${radio('home', 'D', 'À distance')}</div></fieldset>
+      <fieldset class="cfg"><legend>Ensemble depuis…</legend><div class="opts">${radio('since', '1', 'Moins de 2 ans')}${radio('since', '2', '2 à 7 ans')}${radio('since', '3', 'Plus de 7 ans')}</div></fieldset>
+      <fieldset class="cfg"><legend>Enfants à la maison</legend><div class="opts">${['b', 'p', 'e', 'a'].map(check).join('')}</div>
+        <p class="small muted" style="margin:8px 0 0">Coche chaque tranche d'âge concernée. Ne coche rien s'il n'y a pas d'enfant à la maison.</p></fieldset>`;
+  }
+  const readConfig = (f) => ({ home: (f.querySelector('[name=home]:checked') || {}).value || 'E', since: (f.querySelector('[name=since]:checked') || {}).value || '2',
+    kids: Array.from(f.querySelectorAll('[name=kids]:checked')).map((x) => x.value) });
+  const sameConfig = (a, b) => !!a && !!b && a.home === b.home && a.since === b.since && (a.kids || []).slice().sort().join() === (b.kids || []).slice().sort().join();
   const noteBox = (value, open) => `<details class="notebox" ${open ? 'open' : ''}><summary>Avant de répondre, glisser un mot (lu seulement en cas de match)</summary>
     <textarea id="note" maxlength="300" placeholder="Ex. : J'y pense depuis longtemps…" aria-label="Mot révélé en cas de match">${esc(value || '')}</textarea></details>`;
   const todayKey = () => new Date().toDateString();
@@ -317,6 +359,8 @@
       <form class="stack" data-form="${local ? 'createLocal' : 'create'}">
         <div><label for="n1">Ton prénom</label><input id="n1" name="name" type="text" maxlength="40" autocomplete="given-name" required></div>
         ${local ? `<div><label for="n2">Le prénom de ta moitié</label><input id="n2" name="partner" type="text" maxlength="40" required></div>` : ''}
+        <div><h2>Votre situation</h2><p class="small muted" style="margin:6px 0 0">Elle sert à cibler les questions : pas de petit-déjeuner au lit avec un bébé, des questions de parents selon l'âge des enfants. Ta moitié la verra et pourra la corriger.</p></div>
+        ${configFields(null)}
         <p class="small muted">Un mot d'accueil est déjà écrit pour ta moitié : elle le lira en ouvrant ton invitation. Tu pourras le relire ou le retoucher dans les réglages.</p>
         <button class="btn" type="submit">Continuer</button>
         <button class="btn quiet" type="button" data-act="go" data-v="landing">Retour</button>
@@ -341,6 +385,8 @@
       ${invite.full ? `<p class="center muted">Cet espace est déjà complet. Si tu l'avais déjà rejoint, utilise ton lien personnel.</p>
         <button class="btn ghost" data-act="go" data-v="landing">Retour à l'accueil</button>` : `
       <form class="stack" data-form="join">
+        <div><h2>Votre situation</h2><p class="small muted" style="margin:6px 0 0">${invite.config ? `Voici ce que ${who} a indiqué pour cibler les questions. Vérifie chaque point et corrige-le si besoin : vous verrez tous les deux le résultat.` : 'Elle sert à cibler les questions. Vous la verrez tous les deux.'}</p></div>
+        ${configFields(invite.config)}
         <div><label for="n1">Ton prénom</label><input id="n1" name="name" type="text" maxlength="40" autocomplete="given-name" required></div>
         <button class="btn" type="submit">Je me lance</button>
         <p class="small muted center">Rien ne presse : tu peux aussi revenir plus tard avec le même lien.</p>
@@ -348,8 +394,16 @@
   }
 
   /* ---------- écrans en session ---------- */
-  const choicesHTML = (qid, sel, row, big) => `<div class="choices row ${big ? 'big' : ''}">${[1, 2, 3, 4, 5].map((v) =>
-    `<button class="choice v${v} ${sel === v ? 'on' : ''}" data-act="answer" data-q="${esc(qid)}" data-v="${v}" ${sel === v ? 'aria-pressed="true"' : ''}>${LABELS[v]}</button>`).join('')}</div>`;
+  function choicesHTML(qid, sel, row, big) {
+    const q = qmap[qid];
+    if (q && q.type === 'c') {
+      const b = (v, letter, text) => `<button class="choice ab ${sel === v ? 'on' : ''}" data-act="answer" data-q="${esc(qid)}" data-v="${v}" ${sel === v ? 'aria-pressed="true"' : ''}><b>${letter}</b><span>${esc(text)}</span></button>`;
+      return `<div class="choices abs">${b(1, 'A', q.a)}${b(2, 'B', q.b)}
+        <button class="choice v1 dep ${sel === 3 ? 'on' : ''}" data-act="answer" data-q="${esc(qid)}" data-v="3">Ça dépend</button></div>`;
+    }
+    return `<div class="choices row ${big ? 'big' : ''}">${[1, 2, 3, 4, 5].map((v) =>
+      `<button class="choice v${v} ${sel === v ? 'on' : ''}" data-act="answer" data-q="${esc(qid)}" data-v="${v}" ${sel === v ? 'aria-pressed="true"' : ''}>${LABELS[v]}</button>`).join('')}</div>`;
+  }
 
   function viewDeck() {
     if (!current || state.answers[current.id] != null) current = pick();
@@ -367,12 +421,12 @@
         ${!state.partner ? `<div class="card sage small" style="margin-bottom:16px">Ta moitié n'a pas encore rejoint l'espace. Tu peux déjà répondre : les matchs apparaîtront ensuite. <button class="linkbtn" data-act="share">Renvoyer l'invitation</button></div>` : ''}
         ${promoHTML(done)}
         <div class="card qcard" style="background:${st(q.cat).card}">
-          <div class="rowline"><div>${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${q.fromLater ? ' <span class="tag" style="background:var(--line);color:var(--soft)">Mise de côté</span>' : ''}</div>
-            <button class="helpbtn" data-act="help" aria-label="Expliquer cette proposition" aria-expanded="false">?</button></div>
-          <div><div class="prompt">Est-ce que ça te dirait ?</div><div class="qtext">${esc(q.text)}</div>
-            <div id="help" class="helpbox" hidden>${esc(helpFor(q))}</div></div>
+          <div>${tagHTML(q)}${q.type === 's' ? ' <span class="tag plain">Scénario</span>' : ''}${q.type === 'c' ? ' <span class="tag plain">Choix</span>' : ''}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${q.fromLater ? ' <span class="tag plain">Mise de côté</span>' : ''}</div>
+          <div>${q.custom ? '<div class="prompt">Est-ce que ça te dirait ?</div>' : ''}<div class="qtext ${q.type === 's' ? 'scen' : ''}">${esc(q.text)}</div>
+            ${q.detail && q.type !== 'c' ? `<div class="qdetail">${esc(q.detail)}</div>` : ''}</div>
         </div>
         ${choicesHTML(q.id, null, true, true)}
+        ${q.type === 'c' ? `<p class="qdetail center" style="margin-top:8px">${esc(q.detail)}</p>` : ''}
         ${noteBox('', false)}
         <button class="btn quiet" data-act="later" style="margin-top:8px">Plus tard</button>
         <p class="small muted center" style="margin-top:4px">Ta réponse reste secrète, sauf si vous en avez envie tous les deux.</p>`;
@@ -389,6 +443,7 @@
     else if (m.mine === 3) pre = `Tu es curieux·se et ${p} en a envie : avancez à ton rythme. `;
     else if (m.theirs === 3) pre = `${p} est curieux·se : avancez à son rythme. `;
     else if (m.mine === 5 && m.theirs === 5) pre = 'Vous en avez très envie tous les deux. ';
+    if (q.type === 'c') pre = 'Vous avez fait le même choix. ';
     return pre + base;
   }
 
@@ -405,17 +460,18 @@
       if (m.msgs && m.msgs.length) flags.push(`<span class="flag" title="Messages">${m.msgs.length} msg</span>`);
       return `<button class="mrow ${m.done_at ? 'done' : ''}" data-act="openmatch" data-k="${esc(m.key)}" aria-expanded="false" style="border-left-color:${z.fg}">
         <span class="mrow-ico" style="background:${z.bg};color:${z.fg}">${pictoHTML(q.cat)}</span>
-        <span class="mrow-txt">${esc(q.text)}${flags.length ? `<span class="mrow-flags">${flags.join('')}</span>` : ''}</span>
-        <span class="mrow-lv"><i class="v${m.mine}" title="Toi : ${LABELS[m.mine]}"></i><i class="v${m.theirs}" title="${p} : ${LABELS[m.theirs]}"></i></span>
+        <span class="mrow-txt">${esc(q.type === 'c' ? q.text + ' ' + labelOf(q, m.mine) : q.text)}${flags.length ? `<span class="mrow-flags">${flags.join('')}</span>` : ''}</span>
+        <span class="mrow-lv">${q.type === 'c' ? '<i class="v5" title="Même choix"></i><i class="v5"></i>' : `<i class="v${m.mine}" title="Toi : ${LABELS[m.mine]}"></i><i class="v${m.theirs}" title="${p} : ${LABELS[m.theirs]}"></i>`}</span>
       </button>`;
     }
     return `<div class="card match billet ${i % 2 ? 'tilt-r' : 'tilt-l'} ${m.done_at ? 'done' : ''}" style="border-top-color:${st(q.cat).fg}">
       <div class="rowline"><div>${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${isNew ? '<span class="new-dot" title="Nouveau"></span><span class="small muted"> nouveau</span>' : ''}</div>
         <button class="linkbtn" data-act="openmatch" data-k="${esc(m.key)}" aria-expanded="true" style="padding:0;min-height:36px">Replier</button></div>
       <div class="qtext">${esc(q.text)}</div>
+      ${q.detail && q.type !== 'c' ? `<div class="qdetail" style="margin:-4px 0 10px">${esc(q.detail)}</div>` : ''}
       <div class="levels">
-        <span class="chip v${m.mine}">Toi : ${LABELS[m.mine]}</span>
-        <span class="chip v${m.theirs}">${p} : ${LABELS[m.theirs]}</span>
+        ${q.type === 'c' ? `<span class="chip v5">Votre choix à tous les deux : ${esc(labelOf(q, m.mine))}</span>` : `<span class="chip v${m.mine}">Toi : ${LABELS[m.mine]}</span>
+        <span class="chip v${m.theirs}">${p} : ${LABELS[m.theirs]}</span>`}
         ${m.pin_theirs ? `<span class="chip pinchip">Épinglé par ${p}</span>` : ''}
         ${m.done_at ? `<span class="chip donechip">Fait le ${esc(fmtDate(m.done_at))}</span>` : ''}
       </div>
@@ -438,15 +494,15 @@
   function viewMatches() {
     if (openThread) markRead(openThread);
     const seen = new Set(prefs().seen);
-    const rank = (m) => (m.pin_mine && m.pin_theirs ? 100 : 0) + (m.pin_mine || m.pin_theirs ? 20 : 0) + m.mine + m.theirs;
+    const rank = (m) => (m.pin_mine && m.pin_theirs ? 100 : 0) + (m.pin_mine || m.pin_theirs ? 20 : 0) + (isChoice(m.q) ? 8 : m.mine + m.theirs);
     setPrefs({ seen: state.matches.map((m) => m.q) }); // la pastille de l'onglet se met à jour tout de suite
     const list = state.matches.filter((m) => qmap[m.q]).sort((a, b) => rank(b) - rank(a));
     const unread = list.filter((m) => unreadOf(m) || m.key === stick); // la discussion ouverte reste à sa place
     const act = list.filter((m) => !m.done_at && !unread.includes(m)), done = list.filter((m) => m.done_at && !unread.includes(m));
     const both = act.filter((m) => m.pin_mine && m.pin_theirs);
     const rest = act.filter((m) => !(m.pin_mine && m.pin_theirs));
-    const strong = rest.filter((m) => m.mine >= 4 && m.theirs >= 4);
-    const explore = rest.filter((m) => m.mine === 3 || m.theirs === 3);
+    const strong = rest.filter((m) => isChoice(m.q) || (m.mine >= 4 && m.theirs >= 4));
+    const explore = rest.filter((m) => !isChoice(m.q) && (m.mine === 3 || m.theirs === 3));
     const sec = (title, arr, sub) => arr.length ? `<div class="section-title"><h2>${title}</h2><span>${arr.length}</span></div>${sub ? `<p class="small muted">${sub}</p>` : ''}<div class="mlist">${arr.map((m, i) => matchHTML(m, !seen.has(m.q), i)).join('')}</div>` : '';
     let inner = `<h1>Nos matchs</h1>`;
     if (!state.partner) inner += `<div class="empty">Les matchs apparaîtront dès que ta moitié aura rejoint l'espace et répondu.</div><button class="btn ghost" data-act="share">Envoyer l'invitation</button>`;
@@ -466,7 +522,7 @@
     const total = questions.length;
     const done = questions.filter((q) => state.answers[q.id] != null).length;
     const max = unlockedLevel();
-    const strong = state.matches.filter((m) => m.mine >= 4 && m.theirs >= 4).length;
+    const strong = state.matches.filter((m) => isChoice(m.q) || (m.mine >= 4 && m.theirs >= 4)).length;
     const bars = '<div class="ringgrid">' + CAT_KEYS.map((cat) => {
       const n = questions.filter((q) => q.cat === cat).length; if (!n) return '';
       const a = answeredIn(cat); const c = CATS[cat]; const z = st(cat); const L = 2 * Math.PI * 20;
@@ -495,7 +551,7 @@
       const v = state.answers[q.id];
       return `<li>${tagHTML(q)}<div style="margin:6px 0">${esc(q.text)}</div>
         ${editing === q.id ? choicesHTML(q.id, v, true) + noteBox(state.notes[q.id], true) + `<div class="rowline">${v ? `<button class="linkbtn" data-act="savenote" data-q="${esc(q.id)}">Enregistrer le mot</button>` : '<span></span>'}<button class="linkbtn" data-act="clear" data-q="${esc(q.id)}">Effacer ma réponse</button></div>` :
-          `<div class="rowline"><span class="chip v${v || 1}">${v ? LABELS[v] : 'Mise de côté'}</span><button class="linkbtn" data-act="edit" data-q="${esc(q.id)}">${v ? 'Modifier' : 'Répondre'}</button></div>`}</li>`;
+          `<div class="rowline"><span class="chip v${q.type === 'c' ? (v === 3 ? 1 : 4) : (v || 1)}">${v ? esc(labelOf(q, v)) : 'Mise de côté'}</span><button class="linkbtn" data-act="edit" data-q="${esc(q.id)}">${v ? 'Modifier' : 'Répondre'}</button></div>`}</li>`;
     };
     app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="progress">← Progression</button><h1>Mes réponses</h1>
       <p class="muted small" style="margin-top:6px">Tu peux changer d'avis à tout moment. Un match peut alors apparaître ou disparaître.</p>
@@ -509,6 +565,11 @@
     const customs = (state.custom || []).filter((c) => c.mine);
     app.innerHTML = shell(`<h1>Réglages</h1>
       <div class="stack" style="margin-top:18px">
+        <div class="card"><h3>Notre situation</h3>
+          <ul class="cfglist">${configSummary(state.config).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+          ${state.config && state.config.by ? `<p class="small muted" style="margin:0 0 10px">Dernière modification : ${esc(state.config.by)}. Vous voyez tous les deux la même situation.</p>` : ''}
+          <button class="btn ghost" data-act="tab" data-v="config">Modifier notre situation</button></div>
+
         <div class="card"><h3>Notre espace</h3>
           ${local ? `<p class="small muted" style="margin-top:8px">Mode essai : vos réponses restent sur cet appareil.</p>
               <button class="btn ghost" data-act="switch">Passer le téléphone à ${esc(state.partner.name)}</button>` :
@@ -539,6 +600,14 @@
         ${confirmDel ? '<p class="small muted center">Tes réponses, tes mots, tes questions et vos discussions seront effacés. Cette action est irréversible.</p>' : ''}
         <button class="btn danger" data-act="logout">${confirmOut ? 'Confirmer : quitter cet espace sur cet appareil' : (local ? "Terminer l'essai" : 'Se déconnecter de cet appareil')}</button>
       </div>`);
+  }
+
+  function viewConfig() {
+    const forced = !state.config;
+    const inner = `${forced ? '' : '<button class="linkbtn" data-act="tab" data-v="settings">← Réglages</button>'}<h1>Notre situation</h1>
+      <p class="muted small" style="margin:6px 0 16px">${forced ? "Avant de continuer, dites-nous où vous en êtes : les questions s'y adaptent." : "Chacun de vous peut la modifier ; l'autre en est informé."} Les questions qui ne vous concernent plus disparaissent, vos réponses sont conservées.</p>
+      <form class="stack" data-form="config">${configFields(state.config)}<button class="btn" type="submit">Enregistrer</button></form>`;
+    app.innerHTML = forced ? `<main class="page">${inner}</main>` : shell(inner);
   }
 
   function viewAddq() {
@@ -588,7 +657,8 @@
       if (view === 'invite' && invite) return viewInvite();
       return viewLanding();
     }
-    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, share: viewShare }[view] || viewDeck)();
+    if (state && !state.config && view !== 'share') return viewConfig();
+    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, config: viewConfig, share: viewShare }[view] || viewDeck)();
   }
 
   async function enter(s, firstView) {
@@ -816,15 +886,23 @@
   }
 
   const forms = {
-    async create(f) { const r = await API.remote.createCouple(f.name.value, DEFAULT_WELCOME); await enter({ mode: 'remote', token: r.token }, 'share'); },
-    async createLocal(f) { await API.local.createCouple(f.name.value.trim(), DEFAULT_WELCOME, f.partner.value.trim()); await enter({ mode: 'local', token: 0 }); },
+    async create(f) { const r = await API.remote.createCouple(f.name.value, DEFAULT_WELCOME, readConfig(f)); await enter({ mode: 'remote', token: r.token }, 'share'); },
+    async createLocal(f) { await API.local.createCouple(f.name.value.trim(), DEFAULT_WELCOME, f.partner.value.trim(), readConfig(f)); await enter({ mode: 'local', token: 0 }); },
     async code(f) {
       const code = f.code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
       const inv = await API.remote.getInvite(code);
       if (!inv) throw new Error('Code inconnu. Vérifie-le auprès de ta moitié.');
       invite = Object.assign({ code }, inv); view = 'invite'; render();
     },
-    async join(f) { const r = await API.remote.joinCouple(invite.code, f.name.value); await enter({ mode: 'remote', token: r.token }); },
+    async join(f) {
+      const cfg = readConfig(f); const r = await API.remote.joinCouple(invite.code, f.name.value);
+      if (!sameConfig(cfg, invite.config)) { try { await API.remote.setConfig({ token: r.token }, cfg); } catch (e) {} }
+      await enter({ mode: 'remote', token: r.token });
+    },
+    async config(f) {
+      await api().setConfig(session, readConfig(f)); await refresh();
+      setPrefs({ cfgAt: state.config && state.config.at }); current = null; view = view === 'config' ? 'settings' : view; render(); toast('Situation enregistrée : les questions s\'adaptent');
+    },
     async msg(f) {
       const key = f.key.value; await api().postMessage(session, key, f.body.value.trim());
       api().notify(session, 'message', key);
