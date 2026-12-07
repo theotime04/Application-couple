@@ -482,3 +482,141 @@ revoke all on function push_targets(uuid, text, text) from public, anon, authent
 grant execute on function push_targets(uuid, text, text), _matches(uuid), _member(uuid) to service_role;
 grant all on push_subs, app_secrets to service_role;
 grant execute on function save_push_sub(uuid, text, text, text), delete_push_sub(uuid, text) to anon, authenticated;
+
+-- ============================================================
+-- Version 5 : nouveau jeu de questions, choix entre deux options,
+-- situation du couple (configurateur).
+-- ============================================================
+alter table couples add column if not exists config jsonb;
+update custom_questions set cat = 'so' where cat = 'pr';
+
+-- Miroirs du nouveau jeu de questions (remplace les anciens).
+delete from question_pairs;
+insert into question_pairs (qid, other)
+select a, b from (values ('ma05','ma06'),('ma26','ma27'),('co01','co02'),('co04','co05'),('co06','co07'),('co10','co11'),('co12','co13'),('co16','co17'),('co21','co22'),('co29','co30'),('en04','en05'),('i101','i102'),('i105','i106'),('i109','i110'),('i112','i113'),('i116','i117'),('i120','i121'),('i124','i125'),('i201','i202'),('i204','i205'),('i206','i207'),('i209','i210'),('i212','i213'),('i215','i216'),('i218','i219'),('i222','i223'),('i226','i227'),('i231','i232'),('i301','i302'),('i304','i305'),('i307','i308'),('i309','i310'),('i312','i313'),('i315','i316'),('i320','i321'),('i322','i323'),('i325','i326'),('i330','i331'),('i401','i402'),('i404','i405'),('i415','i416'),('i417','i418'),('i419','i420'),('i422','i423'),('i425','i426'),('i428','i429')) v(a, b)
+union all
+select b, a from (values ('ma05','ma06'),('ma26','ma27'),('co01','co02'),('co04','co05'),('co06','co07'),('co10','co11'),('co12','co13'),('co16','co17'),('co21','co22'),('co29','co30'),('en04','en05'),('i101','i102'),('i105','i106'),('i109','i110'),('i112','i113'),('i116','i117'),('i120','i121'),('i124','i125'),('i201','i202'),('i204','i205'),('i206','i207'),('i209','i210'),('i212','i213'),('i215','i216'),('i218','i219'),('i222','i223'),('i226','i227'),('i231','i232'),('i301','i302'),('i304','i305'),('i307','i308'),('i309','i310'),('i312','i313'),('i315','i316'),('i320','i321'),('i322','i323'),('i325','i326'),('i330','i331'),('i401','i402'),('i404','i405'),('i415','i416'),('i417','i418'),('i419','i420'),('i422','i423'),('i425','i426'),('i428','i429')) v(a, b);
+
+-- Situation du couple : logement (E ensemble, S séparément, D à distance),
+-- ancienneté (1, 2, 3) et âges des enfants à la maison (b, p, e, a).
+create or replace function _clean_config(p jsonb, p_by text) returns jsonb
+language sql immutable as $$
+  select case when p is null then null else jsonb_build_object(
+    'home', case when p->>'home' in ('E','S','D') then p->>'home' else 'E' end,
+    'since', case when p->>'since' in ('1','2','3') then p->>'since' else '2' end,
+    'kids', coalesce((select jsonb_agg(distinct k) from jsonb_array_elements_text(
+              case when jsonb_typeof(p->'kids') = 'array' then p->'kids' else '[]'::jsonb end) k
+              where k in ('b','p','e','a')), '[]'::jsonb),
+    'by', p_by, 'at', now()) end
+$$;
+
+drop function if exists create_couple(text, text);
+create or replace function create_couple(p_name text, p_welcome text, p_config jsonb default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare c couples; m members;
+begin
+  if coalesce(trim(p_name), '') = '' then raise exception 'Prénom manquant'; end if;
+  insert into couples (code, welcome, config)
+  values (_new_code(), left(p_welcome, 2000), _clean_config(p_config, left(trim(p_name), 40))) returning * into c;
+  insert into members (couple_id, name, role) values (c.id, left(trim(p_name), 40), 1) returning * into m;
+  return json_build_object('code', c.code, 'token', m.token);
+end $$;
+
+-- Chacun des deux peut modifier la situation ; le nom et la date sont visibles par les deux.
+create or replace function set_config(p_token uuid, p_config jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  if p_config is null then raise exception 'Situation manquante'; end if;
+  update couples set config = _clean_config(p_config, me.name) where id = me.couple_id;
+end $$;
+
+create or replace function get_invite(p_code text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare c couples;
+begin
+  select * into c from couples where code = upper(replace(p_code, '-', ''));
+  if c.id is null then return null; end if;
+  return json_build_object(
+    'creator', (select name from members where couple_id = c.id order by role limit 1),
+    'welcome', c.welcome,
+    'config', c.config,
+    'full', (select count(*) from members where couple_id = c.id) >= 2
+  );
+end $$;
+
+-- Match : deux envies (au moins « curieux »), ou le même choix pour une question à deux options (id en c_).
+create or replace function _matches(p_me uuid)
+returns table (q text, mine int, tq text, theirs int, note text, key text)
+language sql stable security definer set search_path = public as $$
+  select a.question_id, a.value::int, b.question_id, b.value::int, b.note,
+         case when me.role = 1 then a.question_id else b.question_id end
+  from members me
+  join members other on other.couple_id = me.couple_id and other.id <> me.id
+  join answers a on a.member_id = me.id
+  left join question_pairs p on p.qid = a.question_id
+  join answers b on b.member_id = other.id and b.question_id = coalesce(p.other, a.question_id)
+  where me.id = p_me
+    and case when left(a.question_id, 2) = 'c_' then a.value = b.value and a.value in (1, 2)
+             else a.value >= 3 and b.value >= 3 end
+$$;
+
+create or replace function get_state(p_token uuid)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare me members; other members; c couples;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  select * into c from couples where id = me.couple_id;
+  select * into other from members where couple_id = me.couple_id and id <> me.id;
+  return json_build_object(
+    'me', json_build_object('name', me.name, 'role', me.role),
+    'partner', case when other.id is null then null else json_build_object('name', other.name) end,
+    'code', c.code,
+    'welcome', c.welcome,
+    'config', c.config,
+    'answers', coalesce((select json_object_agg(question_id, value) from answers where member_id = me.id), '{}'::json),
+    'notes', coalesce((select json_object_agg(question_id, note) from answers where member_id = me.id and note is not null), '{}'::json),
+    'matches', coalesce((
+      select json_agg(json_build_object(
+        'q', m.q, 'mine', m.mine, 'tq', m.tq, 'theirs', m.theirs, 'note', m.note, 'key', m.key,
+        'done_at', mm.done_at,
+        'pin_mine', coalesce(case when me.role = 1 then mm.pin1 else mm.pin2 end, false),
+        'pin_theirs', coalesce(case when me.role = 1 then mm.pin2 else mm.pin1 end, false),
+        'msgs', coalesce((
+          select json_agg(json_build_object('mine', x.author_id = me.id, 'body', x.body, 'at', x.created_at) order by x.created_at)
+          from match_messages x where x.couple_id = me.couple_id and x.key = m.key), '[]'::json)))
+      from _matches(me.id) m
+      left join match_meta mm on mm.couple_id = me.couple_id and mm.key = m.key
+    ), '[]'::json),
+    'custom', coalesce((
+      select json_agg(json_build_object('id', q.id, 'text', q.text, 'cat', q.cat, 'mine', q.author_id = me.id) order by q.created_at)
+      from custom_questions q where q.couple_id = me.couple_id
+    ), '[]'::json),
+    'can_add', not exists (
+      select 1 from custom_questions q where q.author_id = me.id
+        and (q.created_at at time zone 'Europe/Paris')::date = (now() at time zone 'Europe/Paris')::date)
+  );
+end $$;
+
+create or replace function add_question(p_token uuid, p_text text, p_cat text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare me members; new_id uuid;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  if coalesce(trim(p_text), '') = '' then raise exception 'Question vide'; end if;
+  if p_cat not in ('so','ma','co','en','i1','i2','i3','i4') then raise exception 'Thème inconnu'; end if;
+  if exists (select 1 from custom_questions q where q.author_id = me.id
+      and (q.created_at at time zone 'Europe/Paris')::date = (now() at time zone 'Europe/Paris')::date) then
+    raise exception 'Tu as déjà proposé ta question du jour. Reviens demain !';
+  end if;
+  insert into custom_questions (couple_id, author_id, text, kind, cat)
+  values (me.couple_id, me.id, left(trim(p_text), 240), case when p_cat like 'i%' then 'i' else 'q' end, p_cat) returning id into new_id;
+  return new_id;
+end $$;
+
+revoke all on function _clean_config(jsonb, text) from public, anon, authenticated;
+grant execute on function create_couple(text, text, jsonb), set_config(uuid, jsonb) to anon, authenticated;
