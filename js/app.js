@@ -14,7 +14,9 @@
   let tonight = null;     // match tiré au sort pour « Ce soir »
   let openMatch = null;   // match déplié dans la liste
   let openThread = null;  // discussion ouverte
-  let stick = null;       // discussion ouverte depuis « Messages non lus »
+  let recent = new Set();  // discussions avec du nouveau depuis l'ouverture de la page des matchs
+  let lastBanner = 0;      // dernière annonce de match (pour ne pas en afficher à chaque réponse)
+  const de = (n) => (/^[aeiouyhàâéèêëîïôöùûü]/i.test(n) ? "d'" : 'de ') + n;
   let confirmDel = false;
 
   const app = document.getElementById('app');
@@ -112,7 +114,11 @@
     seqQ = custom.filter((q) => q.kind === 'q').concat(builtin.filter((q) => q.kind === 'q').sort(byRank));
     const first = {}; (window.PAIRS || []).forEach((p) => { first[p[0]] = p[1]; });
     const second = new Set(Object.values(first));
-    const units = builtin.filter((q) => q.kind === 'i' && !second.has(q.id)).sort(byRank);
+    const pool = builtin.filter((q) => q.kind === 'i' && !second.has(q.id)).sort(byRank);
+    // Montée en douceur : les premières questions intimes sont tendres, les plus osées n'arrivent qu'ensuite.
+    const units = [];
+    const take = (n, max) => { for (let i = 0; i < pool.length && n > 0;) { if (pool[i].level <= max) { units.push(pool.splice(i, 1)[0]); n--; } else i++; } };
+    take(6, 1); take(6, 2); take(8, 3); pool.forEach((q) => units.push(q));
     seqI = custom.filter((q) => q.kind === 'i');
     units.forEach((q) => { seqI.push(q); if (first[q.id] && qmap[first[q.id]]) seqI.push(qmap[first[q.id]]); });
   }
@@ -138,11 +144,12 @@
     const give = (q, fromLater) => (q ? Object.assign({ fromLater: !!fromLater }, q) : null);
     let nq = next(seqQ), ni = next(seqI);
     if (!nq && !ni) return give(next(seqQ, true) || next(seqI, true), true); // il ne reste que les questions mises de côté
-    // 1. Démarrage en douceur : rien d'intime avant quelques questions du quotidien.
-    if (Object.keys(state.answers).length < SOFT_START && nq) return give(nq);
-    // 2. Le miroir (donner / recevoir) de la question précédente arrive juste après elle.
+    const soft = Object.keys(state.answers).length < SOFT_START;
+    // 1. Le miroir (donner / recevoir) de la question précédente arrive juste après elle.
     const mirror = p.lastId && qmap[PAIR[p.lastId]];
-    if (open(mirror) && !later.has(mirror.id)) return give(mirror);
+    if (open(mirror) && !later.has(mirror.id) && (!soft || mirror.kind === 'q')) return give(mirror);
+    // 2. Démarrage en douceur : rien d'intime avant quelques questions du quotidien.
+    if (soft && nq) return give(nq);
     // 3. Après un « Non » ou « Plutôt non » intime : quelques questions du quotidien avant de reprendre.
     if (p.cool > 0 && nq) return give(nq);
     // 4. Sinon, on alterne quotidien et intime : la proportion reste 50/50.
@@ -164,7 +171,8 @@
     const known = new Set(p.announced); const fresh = state.matches.filter((m) => !known.has(m.key || m.q) && qmap[m.q]);
     if (!fresh.length) return;
     setPrefs({ announced: keys });
-    if (!document.querySelector('.overlay')) celebrate(fresh[0].q, fresh.length);
+    // Au plus une annonce par minute : au-delà, la pastille de l'onglet Matchs suffit.
+    if (!document.querySelector('.overlay') && Date.now() - lastBanner > 60000) { lastBanner = Date.now(); celebrate(fresh[0].q, fresh.length); }
     return fresh;
   }
   // Bandeau quand un message de l'autre arrive.
@@ -173,7 +181,8 @@
     setPrefs({ lastUnread: total });
     if (total <= last || document.querySelector('.overlay')) return;
     const m = state.matches.find((x) => unreadOf(x) && qmap[x.q]); if (!m) return;
-    banner(`Nouveau message de ${state.partner.name}`, qmap[m.q].text, () => { openThread = m.key; openMatch = m.key; stick = m.key; view = 'matches'; render(); });
+    if (view === 'matches' && openThread === m.key) return; // la discussion est déjà sous les yeux
+    banner(`Nouveau message ${de(state.partner.name)}`, qmap[m.q].text, () => { recent.add(m.key); openThread = m.key; openMatch = m.key; view = 'matches'; render(); });
   }
   async function sync() {
     if (document.hidden || !session || !state || pin || !state.me) return;
@@ -198,7 +207,7 @@
   const theirMsgs = (m) => (m.msgs || []).filter((x) => !x.mine).length;
   const unreadOf = (m) => Math.max(0, theirMsgs(m) - ((prefs().read || {})[m.key] || 0));
   const unreadTotal = () => state.matches.reduce((n, m) => n + unreadOf(m), 0);
-  function markRead(key) { const m = state.matches.find((x) => x.key === key); if (!m) return; const r = prefs().read || {}; r[key] = theirMsgs(m); setPrefs({ read: r, lastUnread: unreadTotal() }); }
+  function markRead(key) { const m = state.matches.find((x) => x.key === key); if (!m) return; if (unreadOf(m)) recent.add(key); const r = prefs().read || {}; r[key] = theirMsgs(m); setPrefs({ read: r, lastUnread: unreadTotal() }); }
   const unseenCount = () => { const seen = new Set(prefs().seen); return state.matches.filter((m) => !seen.has(m.q)).length + unreadTotal(); };
   const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
 
@@ -348,7 +357,7 @@
                  <button class="btn ghost" data-act="go" data-v="join">J'ai reçu un code</button>
                  <button class="btn quiet" data-act="go" data-v="restore">J'ai déjà un espace</button>` : `<p class="small muted center">La synchronisation entre deux téléphones n'est pas encore activée (voir le fichier README).</p>`}
         <button class="btn ${cfg ? 'quiet' : ''}" data-act="go" data-v="createLocal">Essayer sur cet appareil</button>
-        ${standalone() ? '' : '<button class="btn quiet" data-act="install">Installer l\'appli sur ce téléphone</button>'}
+        ${standalone() ? '' : '<button class="btn quiet" data-act="install">Installer l\'appli sur cet appareil</button>'}
         <p class="small muted center">Réservé aux adultes.</p>
       </div></main>`;
   }
@@ -385,7 +394,7 @@
       ${invite.full ? `<p class="center muted">Cet espace est déjà complet. Si tu l'avais déjà rejoint, utilise ton lien personnel.</p>
         <button class="btn ghost" data-act="go" data-v="landing">Retour à l'accueil</button>` : `
       <form class="stack" data-form="join">
-        <div><h2>Votre situation</h2><p class="small muted" style="margin:6px 0 0">${invite.config ? `Voici ce que ${who} a indiqué pour cibler les questions. Vérifie chaque point et corrige-le si besoin : vous verrez tous les deux le résultat.` : 'Elle sert à cibler les questions. Vous la verrez tous les deux.'}</p></div>
+        <div><h2>Votre situation</h2><p class="small muted" style="margin:6px 0 0">${invite.config ? `Voici la situation indiquée par ${who} pour cibler les questions. Vérifie chaque point et corrige-le si besoin : vous verrez tous les deux le résultat.` : 'Elle sert à cibler les questions. Vous la verrez tous les deux.'}</p></div>
         ${configFields(invite.config)}
         <div><label for="n1">Ton prénom</label><input id="n1" name="name" type="text" maxlength="40" autocomplete="given-name" required></div>
         <button class="btn" type="submit">Je me lance</button>
@@ -477,8 +486,8 @@
       </div>
       ${m.tq && m.tq !== m.q && qmap[m.tq] ? `<p class="small muted" style="margin:8px 0 0">De son côté, ${p} a répondu à : « ${esc(qmap[m.tq].text)} »</p>` : ''}
       ${m.note ? (opened.includes(m.key)
-        ? `<div class="mnote"><b>Un mot de ${p}</b><br>${esc(m.note)}</div>`
-        : `<button class="envelope" data-act="opennote" data-k="${esc(m.key)}"><svg viewBox="0 0 84 56" aria-hidden="true"><rect x="2" y="2" width="80" height="52" rx="6"/><path d="M3 5l39 27L81 5"/><circle cx="42" cy="32" r="7"/></svg><span><b>Un mot de ${p} t'attend</b><br><span class="small">Touche pour l'ouvrir</span></span></button>`) : ''}
+        ? `<div class="mnote"><b>Un mot ${esc(de(state.partner.name))}</b><br>${esc(m.note)}</div>`
+        : `<button class="envelope" data-act="opennote" data-k="${esc(m.key)}"><svg viewBox="0 0 84 56" aria-hidden="true"><rect x="2" y="2" width="80" height="52" rx="6"/><path d="M3 5l39 27L81 5"/><circle cx="42" cy="32" r="7"/></svg><span><b>Un mot ${esc(de(state.partner.name))} t'attend</b><br><span class="small">Touche pour l'ouvrir</span></span></button>`) : ''}
       ${state.notes[m.q] ? `<p class="small muted" style="margin:8px 0 0">Ton mot : ${esc(state.notes[m.q])}</p>` : ''}
       <div class="idea"><b>Idée.</b> ${esc(ideaFor(m, q))}</div>
       <div class="mactions">
@@ -497,7 +506,8 @@
     const rank = (m) => (m.pin_mine && m.pin_theirs ? 100 : 0) + (m.pin_mine || m.pin_theirs ? 20 : 0) + (isChoice(m.q) ? 8 : m.mine + m.theirs);
     setPrefs({ seen: state.matches.map((m) => m.q) }); // la pastille de l'onglet se met à jour tout de suite
     const list = state.matches.filter((m) => qmap[m.q]).sort((a, b) => rank(b) - rank(a));
-    const unread = list.filter((m) => unreadOf(m) || m.key === stick); // la discussion ouverte reste à sa place
+    list.forEach((m) => { if (unreadOf(m)) recent.add(m.key); });
+    const unread = list.filter((m) => recent.has(m.key)); // reste en tête tant qu'on est sur la page, même une fois lu
     const act = list.filter((m) => !m.done_at && !unread.includes(m)), done = list.filter((m) => m.done_at && !unread.includes(m));
     const both = act.filter((m) => m.pin_mine && m.pin_theirs);
     const rest = act.filter((m) => !(m.pin_mine && m.pin_theirs));
@@ -512,7 +522,7 @@
       if (activeMatches().length) inner += `<div class="card rose tonight"><h3>Ce soir, on fait quoi ?</h3>
         ${t ? `<p class="dq" style="margin:10px 0 4px">${esc(qmap[t.q].text)}</p><p class="small" style="margin:0 0 10px">${esc(ideaFor(t, qmap[t.q]))}</p>` : '<p class="small" style="margin:6px 0 12px">Tire au sort une de vos envies partagées.</p>'}
         <div class="duo"><button class="btn" data-act="tonight" data-v="q">${t ? 'Autre idée du quotidien' : 'Quotidien'}</button><button class="btn ghost" data-act="tonight" data-v="i">${t ? 'Autre idée intime' : 'Intime'}</button></div></div>`;
-      inner += sec('Messages non lus', unread) + sec('Épinglés par vous deux', both) + sec('Envies partagées', strong) + sec('À explorer ensemble', explore, "Au moins l'un de vous est curieux, sans être encore sûr.") + sec('Vos souvenirs', done, 'Les envies que vous avez réalisées.');
+      inner += sec('Messages récents', unread) + sec('Épinglés par vous deux', both) + sec('Envies partagées', strong) + sec('À explorer ensemble', explore, "Au moins l'un de vous est curieux, sans être encore sûr.") + sec('Vos souvenirs', done, 'Les envies que vous avez réalisées.');
     }
     app.innerHTML = shell(inner);
     setPrefs({ seen: state.matches.map((m) => m.q) });
@@ -681,6 +691,7 @@
   const actions = {
     go(el) { view = el.dataset.v; render(); },
     async tab(el) {
+      if (el.dataset.v !== 'matches' || view !== 'matches') recent = new Set();
       view = el.dataset.v; editing = null; confirmOut = false; confirmDel = false; render();
       try { await refresh(); if (view !== 'deck') render(); } catch (e) {}
     },
@@ -778,7 +789,6 @@
     thread(el) {
       const m = state.matches.find((x) => x.key === el.dataset.k);
       openThread = openThread === el.dataset.k ? null : el.dataset.k; openMatch = el.dataset.k;
-      stick = openThread && m && (unreadOf(m) || stick === m.key) ? m.key : null;
       const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
     opennote(el) { const o = prefs().opened || []; o.push(el.dataset.k); setPrefs({ opened: o }); const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
     tonight(el) {
