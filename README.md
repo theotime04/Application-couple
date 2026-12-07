@@ -11,7 +11,7 @@ Une web app à deux : chacun répond de son côté à des propositions (quotidie
 - Bulle « ? » qui explique chaque proposition
 - Un « Non » ou « Plutôt non » n'est jamais révélé
 - Page d'accueil qui explique la démarche à la personne invitée, avec un mot personnel modifiable
-- Rythme libre ou progressif, bouton « Plus tard », réponses modifiables, questions personnalisées, progression, code PIN, installable sur téléphone
+- Questions tirées au hasard (les 10 premières ne sont jamais intimes), bouton « Plus tard », réponses modifiables, questions personnalisées, progression, code PIN, installable sur téléphone
 
 ## Mise en route (10 minutes)
 

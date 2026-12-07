@@ -77,7 +77,7 @@
 
   const answeredIn = (cat) => questions.filter((q) => q.cat === cat && state.answers[q.id] != null).length;
   function unlockedLevel() {
-    if (prefs().mode !== 'progressif') return 4;
+    return 4; // un seul mode : toutes les questions sont ouvertes dès le départ
     let lvl = 1;
     while (lvl < 4 && answeredIn('i' + lvl) >= UNLOCK) lvl++;
     return lvl;
@@ -91,12 +91,7 @@
     const fresh = pool.filter((q) => !later.has(q.id));
     const src = fresh.length ? fresh : pool;
     if (!src.length) return null;
-    let cands = src;
-    if (p.mode === 'progressif') { // alterne quotidien / intime ; en mode libre, tirage entièrement aléatoire
-      const want = lastKind === 'q' ? 'i' : 'q';
-      cands = src.filter((q) => q.kind === want);
-      if (!cands.length) cands = src;
-    }
+    const cands = src; // tirage entièrement aléatoire
     const q = cands[Math.floor(Math.random() * cands.length)];
     lastKind = q.kind;
     return Object.assign({ fromLater: !fresh.length }, q);
@@ -265,15 +260,6 @@
   }
 
   /* ---------- écrans en session ---------- */
-  function viewMode() {
-    app.innerHTML = `<main class="page stack-lg">
-      ${heroHTML('Quel rythme te convient ?', 'Tu pourras changer à tout moment dans les réglages.')}
-      <div class="stack">
-        <button class="card" style="text-align:left;width:100%" data-act="mode" data-v="progressif"><h3>Progressif</h3><p class="muted" style="margin:6px 0 0">Les questions intimes commencent tout en douceur. Les niveaux plus osés s'ouvrent au fil de tes réponses.</p></button>
-        <button class="card" style="text-align:left;width:100%" data-act="mode" data-v="libre"><h3>Libre</h3><p class="muted" style="margin:6px 0 0">Toutes les questions sont mélangées dès le départ, du plus doux au plus osé.</p></button>
-      </div></main>`;
-  }
-
   const choicesHTML = (qid, sel, row) => `<div class="choices ${row ? 'row' : ''}">${[5, 4, 3, 2, 1].map((v) =>
     `<button class="choice v${v} ${sel === v ? 'on' : ''}" data-act="answer" data-q="${esc(qid)}" data-v="${v}" ${sel === v ? 'aria-pressed="true"' : ''}>${LABELS[v]}</button>`).join('')}</div>`;
 
@@ -393,12 +379,6 @@
     const customs = (state.custom || []).filter((c) => c.mine);
     app.innerHTML = shell(`<h1>Réglages</h1>
       <div class="stack" style="margin-top:18px">
-        <div class="card"><h3>Rythme des questions</h3>
-          <div class="seg" style="margin-top:12px" role="group" aria-label="Rythme">
-            <button data-act="mode" data-v="progressif" class="${p.mode === 'progressif' ? 'on' : ''}">Progressif</button>
-            <button data-act="mode" data-v="libre" class="${p.mode !== 'progressif' ? 'on' : ''}">Libre</button></div>
-          <p class="small muted" style="margin:10px 0 0">${p.mode === 'progressif' ? "Les niveaux intimes s'ouvrent au fil de tes réponses." : 'Toutes les questions sont mélangées.'}</p></div>
-
         <div class="card"><h3>Notre espace</h3>
           ${local ? `<p class="small muted" style="margin-top:8px">Mode essai : vos réponses restent sur cet appareil.</p>
               <button class="btn ghost" data-act="switch">Passer le téléphone à ${esc(state.partner.name)}</button>` :
@@ -470,7 +450,6 @@
       if (view === 'invite' && invite) return viewInvite();
       return viewLanding();
     }
-    if (!prefs().mode) return viewMode();
     ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, share: viewShare }[view] || viewDeck)();
   }
 
@@ -497,7 +476,6 @@
       view = el.dataset.v; editing = null; confirmOut = false; render();
       try { await refresh(); if (view !== 'deck') render(); } catch (e) {}
     },
-    mode(el) { setPrefs({ mode: el.dataset.v }); current = null; render(); },
     async answer(el) {
       const qid = el.dataset.q, v = Number(el.dataset.v);
       const before = new Set(state.matches.map((m) => m.q));
