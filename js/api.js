@@ -34,11 +34,15 @@
     setAnswer: (s, q, v, note) => rpc('set_answer', { p_token: s.token, p_qid: q, p_value: v, p_note: note || null }),
     addQuestion: (s, text, cat) => rpc('add_question', { p_token: s.token, p_text: text, p_cat: cat }),
     deleteQuestion: (s, id) => rpc('delete_question', { p_token: s.token, p_id: id }),
-    setWelcome: (s, text) => rpc('set_welcome', { p_token: s.token, p_text: text })
+    setWelcome: (s, text) => rpc('set_welcome', { p_token: s.token, p_text: text }),
+    setMatchFlag: (s, key, flag, on) => rpc('set_match_flag', { p_token: s.token, p_key: key, p_flag: flag, p_on: on }),
+    postMessage: (s, key, body) => rpc('post_message', { p_token: s.token, p_key: key, p_body: body }),
+    deleteMe: (s) => rpc('delete_me', { p_token: s.token })
   };
 
   /* Essai local : les deux partenaires partagent le même appareil. */
-  const db = () => { const d = readJSON(LOCAL_KEY, null); if (d && !d.notes) d.notes = [{}, {}]; return d; };
+  const db = () => { const d = readJSON(LOCAL_KEY, null); if (d && !d.notes) d.notes = [{}, {}]; if (d && !d.meta) d.meta = {}; return d; };
+  const metaOf = (d, key) => (d.meta[key] = d.meta[key] || { done_at: null, pins: [false, false], msgs: [] });
   const today = () => new Date().toDateString();
   const pairOf = (q) => { const p = (window.PAIRS || []).find((x) => x[0] === q || x[1] === q); return p ? (p[0] === q ? p[1] : p[0]) : q; };
   const local = {
@@ -51,7 +55,11 @@
       const matches = [];
       Object.keys(d.answers[me]).forEach((q) => {
         const tq = pairOf(q); const a = d.answers[me][q], b = d.answers[other][tq];
-        if (a >= 3 && b >= 3) matches.push({ q, mine: a, tq, theirs: b, note: d.notes[other][tq] || null });
+        if (a >= 3 && b >= 3) {
+          const key = me === 0 ? q : tq; const mm = d.meta[key] || { done_at: null, pins: [false, false], msgs: [] };
+          matches.push({ q, mine: a, tq, theirs: b, note: d.notes[other][tq] || null, key, done_at: mm.done_at,
+            pin_mine: mm.pins[me], pin_theirs: mm.pins[other], msgs: mm.msgs.map((x) => ({ mine: x.a === me, body: x.body, at: x.at })) });
+        }
       });
       return {
         me: { name: d.names[me], role: me + 1 },
@@ -81,7 +89,14 @@
       d.answers.forEach((a) => delete a['x:' + id]); d.notes.forEach((a) => delete a['x:' + id]);
       writeJSON(LOCAL_KEY, d);
     },
-    async setWelcome(s, text) { const d = db(); d.welcome = text; writeJSON(LOCAL_KEY, d); }
+    async setWelcome(s, text) { const d = db(); d.welcome = text; writeJSON(LOCAL_KEY, d); },
+    async setMatchFlag(s, key, flag, on) {
+      const d = db(); const mm = metaOf(d, key);
+      if (flag === 'done') mm.done_at = on ? new Date().toISOString() : null; else mm.pins[s.token] = on;
+      writeJSON(LOCAL_KEY, d);
+    },
+    async postMessage(s, key, body) { const d = db(); metaOf(d, key).msgs.push({ a: s.token, body, at: new Date().toISOString() }); writeJSON(LOCAL_KEY, d); },
+    async deleteMe() { localStorage.removeItem(LOCAL_KEY); }
   };
 
   window.API = {

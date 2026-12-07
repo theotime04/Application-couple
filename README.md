@@ -2,13 +2,15 @@
 
 Une web app à deux : chacun répond de son côté à des propositions (quotidien et intimité, moitié-moitié) et le couple ne découvre que ce qui fait envie aux deux.
 
-- 400 propositions originales : 200 du quotidien (sorties, maison, projets, communication) et 200 intimes sur 4 niveaux (doux, sensuel, épicé, très osé)
+- 430 propositions originales : 200 du quotidien (sorties, maison, projets, communication) et 230 intimes sur 4 niveaux (doux, sensuel, épicé, très osé)
 - 5 réponses : Non, Plutôt non, Curieux·se, Oui, J'adore
 - Match dès que les deux sont au moins « Curieux·se » ; le niveau d'envie de chacun est affiché, avec une idée pour passer à l'action
 - Propositions miroir (donner / recevoir) : le match se fait en croisé
 - Un mot personnel peut accompagner une réponse : il n'est lu qu'en cas de match
 - Une question personnelle par jour et par personne, anonyme pour l'autre
 - Bulle « ? » qui explique chaque proposition
+- Matchs : épingler, marquer « C'est fait », discuter, tirage « Ce soir », envie du jour
+- Déverrouillage par empreinte ou visage (en plus du code PIN), suppression de ses données
 - Un « Non » ou « Plutôt non » n'est jamais révélé
 - Page d'accueil qui explique la démarche à la personne invitée, avec un mot personnel modifiable
 - Questions tirées au hasard (les 10 premières ne sont jamais intimes), bouton « Plus tard », réponses modifiables, questions personnalisées, progression, code PIN, installable sur téléphone
@@ -41,7 +43,7 @@ Sans Supabase, le bouton **Essayer sur cet appareil** permet de tester à deux s
 
 | Fichier | Rôle |
 | --- | --- |
-| `js/questions.js` | Les 400 propositions et les idées d'action (modifiable librement) |
+| `js/questions.js` | Les 430 propositions et les idées d'action (modifiable librement) |
 | `js/app.js` | Écrans et logique |
 | `js/api.js` | Accès Supabase et mode essai |
 | `supabase/schema.sql` | Tables et fonctions sécurisées |

@@ -5,6 +5,11 @@
   const PAIR = {}; (window.PAIRS || []).forEach((p) => { PAIR[p[0]] = p[1]; PAIR[p[1]] = p[0]; });
   const SOFT_START = 10; // les premières questions ne sont jamais intimes
   const CAT_KEYS = ['so', 'ma', 'pr', 'co', 'i1', 'i2', 'i3', 'i4'];
+  const STYLE = window.CAT_STYLE || {};
+  const BIO_KEY = 'duo.bio';
+  let tonight = null;     // match tiré au sort pour « Ce soir »
+  let openThread = null;  // discussion ouverte
+  let confirmDel = false;
 
   const app = document.getElementById('app');
   const toastEl = document.getElementById('toast');
@@ -91,7 +96,10 @@
     const fresh = pool.filter((q) => !later.has(q.id));
     const src = fresh.length ? fresh : pool;
     if (!src.length) return null;
-    const cands = src; // tirage entièrement aléatoire
+    // Pile ou face entre quotidien et intime, puis tirage au hasard : la proportion reste 50/50.
+    const want = Math.random() < 0.5 ? 'q' : 'i';
+    let cands = src.filter((q) => q.kind === want);
+    if (!cands.length) cands = src;
     const q = cands[Math.floor(Math.random() * cands.length)];
     lastKind = q.kind;
     return Object.assign({ fromLater: !fresh.length }, q);
@@ -118,7 +126,18 @@
   }
 
   /* ---------- briques d'affichage ---------- */
-  const tagHTML = (q) => `<span class="tag ${q.kind === 'i' ? 'i' : ''}">${esc(CATS[q.cat].label)}</span>`;
+  const st = (cat) => STYLE[cat] || { bg: '#E4EADC', fg: '#4F5E42', card: '#FFFDF9', icon: '' };
+  const pictoHTML = (cat) => `<svg class="picto" viewBox="0 0 24 24" aria-hidden="true">${st(cat).icon}</svg>`;
+  // Thème en couleur avec son pictogramme ; pour l'intime, le niveau s'affiche en points.
+  function tagHTML(q) {
+    const c = CATS[q.cat], z = st(q.cat);
+    const label = c.kind === 'i'
+      ? `Intime <span class="lvl" role="img" aria-label="${esc(c.label)}, niveau ${c.level} sur 4">${[1, 2, 3, 4].map((n) => `<i class="${n <= c.level ? 'on' : ''}"></i>`).join('')}</span>`
+      : esc(c.label);
+    return `<span class="tag" style="background:${z.bg};color:${z.fg}">${pictoHTML(q.cat)}${label}</span>`;
+  }
+  const activeMatches = () => state.matches.filter((m) => qmap[m.q] && !m.done_at);
+  const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
 
   function explainHTML(creator, welcome) {
     return `
@@ -260,7 +279,7 @@
   }
 
   /* ---------- écrans en session ---------- */
-  const choicesHTML = (qid, sel, row) => `<div class="choices ${row ? 'row' : ''}">${[5, 4, 3, 2, 1].map((v) =>
+  const choicesHTML = (qid, sel, row, big) => `<div class="choices row ${big ? 'big' : ''}">${[1, 2, 3, 4, 5].map((v) =>
     `<button class="choice v${v} ${sel === v ? 'on' : ''}" data-act="answer" data-q="${esc(qid)}" data-v="${v}" ${sel === v ? 'aria-pressed="true"' : ''}>${LABELS[v]}</button>`).join('')}</div>`;
 
   function viewDeck() {
@@ -272,18 +291,22 @@
         <button class="btn" data-act="tab" data-v="matches">Voir nos matchs</button>`;
     } else {
       const q = current; const done = Object.keys(state.answers).length;
-      inner = `${installHTML(true)}
+      const act = activeMatches(); const day = act.length ? act[hash(todayKey()) % act.length] : null;
+      inner = `<div class="duohead"><div class="names">${esc(state.me.name)}${state.partner ? ` <i>&amp;</i> ${esc(state.partner.name)}` : ''}</div>
+          <div class="small muted">${state.partner ? (state.matches.length ? `${state.matches.length} envie${state.matches.length > 1 ? 's' : ''} partagée${state.matches.length > 1 ? 's' : ''}` : 'Vos premières envies partagées arrivent') : 'En attente de ta moitié'}</div></div>
+        ${day ? `<button class="daycard" data-act="tab" data-v="matches"><span class="small">Envie du jour</span><span class="dq">${esc(qmap[day.q].text)}</span></button>` : ''}
+        ${installHTML(true)}
         ${!state.partner ? `<div class="card sage small" style="margin-bottom:16px">Ta moitié n'a pas encore rejoint l'espace. Tu peux déjà répondre : les matchs apparaîtront ensuite. <button class="linkbtn" data-act="share">Renvoyer l'invitation</button></div>` : ''}
         ${state.can_add && done >= SOFT_START && localStorage.getItem('duo.askday') !== todayKey() ? `<div class="card rose" style="margin-bottom:16px"><h3>Ta question du jour</h3>
           <p class="small" style="margin:6px 0 12px">Chaque jour, tu peux glisser une proposition de ton cru parmi les questions. Ta moitié ne saura pas qu'elle vient de toi.</p>
           <button class="btn" data-act="tab" data-v="addq">Proposer une question</button><button class="btn quiet" data-act="skipday">Pas aujourd'hui</button></div>` : ''}
-        <div class="card qcard">
+        <div class="card qcard" style="background:${st(q.cat).card}">
           <div class="rowline"><div>${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${q.fromLater ? ' <span class="tag" style="background:var(--line);color:var(--soft)">Mise de côté</span>' : ''}</div>
             <button class="helpbtn" data-act="help" aria-label="Expliquer cette proposition" aria-expanded="false">?</button></div>
           <div><div class="prompt">Est-ce que ça te dirait ?</div><div class="qtext">${esc(q.text)}</div>
             <div id="help" class="helpbox" hidden>${esc(helpFor(q))}</div></div>
         </div>
-        ${choicesHTML(q.id, null, false)}
+        ${choicesHTML(q.id, null, true, true)}
         ${noteBox('', false)}
         <button class="btn quiet" data-act="later" style="margin-top:8px">Plus tard</button>
         <p class="small muted center" style="margin-top:4px">Ta réponse reste secrète, sauf si vous en avez envie tous les deux.</p>`;
@@ -303,33 +326,53 @@
     return pre + base;
   }
 
-  function matchHTML(m, isNew) {
+  function matchHTML(m, isNew, i) {
     const q = qmap[m.q]; if (!q) return '';
-    return `<div class="card match">
+    const p = esc(state.partner.name); const opened = prefs().opened || []; const open = openThread === m.key;
+    return `<div class="card match billet ${i % 2 ? 'tilt-r' : 'tilt-l'} ${m.done_at ? 'done' : ''}" style="border-top-color:${st(q.cat).fg}">
       ${tagHTML(q)}${q.mine ? ' <span class="tag mine">Ta question</span>' : ''}${isNew ? '<span class="new-dot" title="Nouveau"></span><span class="small muted"> nouveau</span>' : ''}
       <div class="qtext">${esc(q.text)}</div>
       <div class="levels">
         <span class="chip v${m.mine}">Toi : ${LABELS[m.mine]}</span>
-        <span class="chip v${m.theirs}">${esc(state.partner.name)} : ${LABELS[m.theirs]}</span>
+        <span class="chip v${m.theirs}">${p} : ${LABELS[m.theirs]}</span>
+        ${m.pin_theirs ? `<span class="chip pinchip">Épinglé par ${p}</span>` : ''}
+        ${m.done_at ? `<span class="chip donechip">Fait le ${esc(fmtDate(m.done_at))}</span>` : ''}
       </div>
-      ${m.tq && m.tq !== m.q && qmap[m.tq] ? `<p class="small muted" style="margin:8px 0 0">De son côté, ${esc(state.partner.name)} a répondu à : « ${esc(qmap[m.tq].text)} »</p>` : ''}
-      ${m.note ? `<div class="mnote"><b>Un mot de ${esc(state.partner.name)}</b><br>${esc(m.note)}</div>` : ''}
+      ${m.tq && m.tq !== m.q && qmap[m.tq] ? `<p class="small muted" style="margin:8px 0 0">De son côté, ${p} a répondu à : « ${esc(qmap[m.tq].text)} »</p>` : ''}
+      ${m.note ? (opened.includes(m.key)
+        ? `<div class="mnote"><b>Un mot de ${p}</b><br>${esc(m.note)}</div>`
+        : `<button class="envelope" data-act="opennote" data-k="${esc(m.key)}"><svg viewBox="0 0 84 56" aria-hidden="true"><rect x="2" y="2" width="80" height="52" rx="6"/><path d="M3 5l39 27L81 5"/><circle cx="42" cy="32" r="7"/></svg><span><b>Un mot de ${p} t'attend</b><br><span class="small">Touche pour l'ouvrir</span></span></button>`) : ''}
       ${state.notes[m.q] ? `<p class="small muted" style="margin:8px 0 0">Ton mot : ${esc(state.notes[m.q])}</p>` : ''}
       <div class="idea"><b>Idée.</b> ${esc(ideaFor(m, q))}</div>
+      <div class="mactions">
+        <button data-act="pin" data-k="${esc(m.key)}" aria-pressed="${m.pin_mine}" class="${m.pin_mine ? 'on' : ''}">${m.pin_mine ? '★ Épinglé' : '☆ Épingler'}</button>
+        <button data-act="done" data-k="${esc(m.key)}" aria-pressed="${!!m.done_at}" class="${m.done_at ? 'on' : ''}">${m.done_at ? '✓ Réalisé' : "C'est fait"}</button>
+        <button data-act="thread" data-k="${esc(m.key)}" aria-expanded="${open}" class="${open ? 'on' : ''}">En parler${m.msgs && m.msgs.length ? ` (${m.msgs.length})` : ''}</button>
+      </div>
+      ${open ? `<div class="thread">${(m.msgs || []).map((x) => `<div class="msg ${x.mine ? 'me' : ''}"><span>${esc(x.body)}</span></div>`).join('') || '<p class="small muted center">Lancez la discussion : une date, une précision, une envie.</p>'}
+        <form data-form="msg" class="msgform"><input type="hidden" name="key" value="${esc(m.key)}"><input id="msg-${esc(m.key)}" name="body" type="text" maxlength="500" placeholder="Écrire à ${p}…" aria-label="Message" autocomplete="off" required><button class="btn" type="submit">Envoyer</button></form></div>` : ''}
     </div>`;
   }
 
   function viewMatches() {
     const seen = new Set(prefs().seen);
-    const list = state.matches.filter((m) => qmap[m.q]).sort((a, b) => (b.mine + b.theirs) - (a.mine + a.theirs));
-    const strong = list.filter((m) => m.mine >= 4 && m.theirs >= 4);
-    const explore = list.filter((m) => m.mine === 3 || m.theirs === 3);
+    const rank = (m) => (m.pin_mine && m.pin_theirs ? 100 : 0) + (m.pin_mine || m.pin_theirs ? 20 : 0) + m.mine + m.theirs;
+    const list = state.matches.filter((m) => qmap[m.q]).sort((a, b) => rank(b) - rank(a));
+    const act = list.filter((m) => !m.done_at), done = list.filter((m) => m.done_at);
+    const both = act.filter((m) => m.pin_mine && m.pin_theirs);
+    const rest = act.filter((m) => !(m.pin_mine && m.pin_theirs));
+    const strong = rest.filter((m) => m.mine >= 4 && m.theirs >= 4);
+    const explore = rest.filter((m) => m.mine === 3 || m.theirs === 3);
+    const sec = (title, arr, sub) => arr.length ? `<div class="section-title"><h2>${title}</h2><span>${arr.length}</span></div>${sub ? `<p class="small muted">${sub}</p>` : ''}<div class="mlist">${arr.map((m, i) => matchHTML(m, !seen.has(m.q), i)).join('')}</div>` : '';
     let inner = `<h1>Nos matchs</h1>`;
     if (!state.partner) inner += `<div class="empty">Les matchs apparaîtront dès que ta moitié aura rejoint l'espace et répondu.</div><button class="btn ghost" data-act="share">Envoyer l'invitation</button>`;
     else if (!list.length) inner += `<div class="empty">Pas encore de match. Continuez à répondre chacun de votre côté : ils se dévoileront ici.</div>`;
     else {
-      if (strong.length) inner += `<div class="section-title"><h2>Envies partagées</h2><span>${strong.length}</span></div>` + strong.map((m) => matchHTML(m, !seen.has(m.q))).join('');
-      if (explore.length) inner += `<div class="section-title"><h2>À explorer ensemble</h2><span>${explore.length}</span></div><p class="small muted">Au moins l'un de vous est curieux, sans être encore sûr.</p>` + explore.map((m) => matchHTML(m, !seen.has(m.q))).join('');
+      const t = tonight && act.find((m) => m.key === tonight);
+      if (act.length) inner += `<div class="card rose tonight"><h3>Ce soir, on fait quoi ?</h3>
+        ${t ? `<p class="dq" style="margin:10px 0 4px">${esc(qmap[t.q].text)}</p><p class="small" style="margin:0 0 10px">${esc(ideaFor(t, qmap[t.q]))}</p>` : '<p class="small" style="margin:6px 0 12px">Tire au sort une de vos envies partagées.</p>'}
+        <div class="duo"><button class="btn" data-act="tonight" data-v="q">${t ? 'Autre idée du quotidien' : 'Quotidien'}</button><button class="btn ghost" data-act="tonight" data-v="i">${t ? 'Autre idée intime' : 'Intime'}</button></div></div>`;
+      inner += sec('Épinglés par vous deux', both) + sec('Envies partagées', strong) + sec('À explorer ensemble', explore, "Au moins l'un de vous est curieux, sans être encore sûr.") + sec('Vos souvenirs', done, 'Les envies que vous avez réalisées.');
     }
     app.innerHTML = shell(inner);
     setPrefs({ seen: state.matches.map((m) => m.q) });
@@ -340,12 +383,15 @@
     const done = questions.filter((q) => state.answers[q.id] != null).length;
     const max = unlockedLevel();
     const strong = state.matches.filter((m) => m.mine >= 4 && m.theirs >= 4).length;
-    const bars = Object.keys(CATS).map((cat) => {
+    const bars = '<div class="ringgrid">' + CAT_KEYS.map((cat) => {
       const n = questions.filter((q) => q.cat === cat).length; if (!n) return '';
-      const a = answeredIn(cat); const c = CATS[cat]; const locked = c.kind === 'i' && c.level > max;
-      return `<div class="bar ${c.kind === 'i' ? 'i' : ''} ${locked ? 'locked' : ''}"><div class="row"><span>${esc(c.label)}${locked ? ' · verrouillé' : ''}</span><span>${a} / ${n}</span></div>
-        <div class="track"><div class="fill" style="width:${Math.round(a / n * 100)}%"></div></div></div>`;
-    }).join('');
+      const a = answeredIn(cat); const c = CATS[cat]; const z = st(cat); const L = 2 * Math.PI * 20;
+      return `<div class="ring"><svg viewBox="0 0 52 52" role="img" aria-label="${esc(c.label)} : ${a} sur ${n}">
+          <circle cx="26" cy="26" r="20" fill="none" stroke="${z.bg}" stroke-width="6"/>
+          ${a ? `<circle cx="26" cy="26" r="20" fill="none" stroke="${z.fg}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(a / n * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 26 26)"/>` : ''}
+          <text x="26" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${Math.round(a / n * 100)}%</text></svg>
+        <div class="small">${c.kind === 'i' ? 'Intime ' + c.level : esc(c.label)}</div><div class="small muted">${a} / ${n}</div></div>`;
+    }).join('') + '</div>';
     const next = max < 4 ? `<p class="small muted" style="margin-top:14px">Encore ${Math.max(0, UNLOCK - answeredIn('i' + max))} réponse(s) dans « ${CATS['i' + max].label} » pour ouvrir « ${CATS['i' + (max + 1)].label} ».</p>` : '';
     app.innerHTML = shell(`<h1>Progression</h1>
       <div class="duo" style="margin-top:18px">
@@ -399,10 +445,13 @@
         <div class="card"><h3>Code PIN</h3>
           <p class="small muted" style="margin-top:8px">${hasPin ? "Un code à 4 chiffres est demandé à l'ouverture sur cet appareil." : "Protège l'ouverture de l'appli sur cet appareil."}</p>
           <button class="btn ghost" data-act="pinset">${hasPin ? 'Changer le code' : 'Définir un code'}</button>
+          ${hasPin && window.PublicKeyCredential ? `<button class="btn ghost" style="margin-top:10px" data-act="${localStorage.getItem(BIO_KEY) ? 'biooff' : 'bioon'}">${localStorage.getItem(BIO_KEY) ? "Désactiver l'empreinte ou le visage" : "Déverrouiller par empreinte ou visage"}</button>` : ''}
           ${hasPin ? '<button class="btn quiet" data-act="pinoff">Retirer le code</button>' : ''}</div>
 
         ${installHTML(false)}
         <button class="btn ghost" data-act="tab" data-v="explain">Revoir la page d'explication</button>
+        <button class="btn danger" data-act="delme">${confirmDel ? 'Confirmer : tout effacer définitivement' : 'Supprimer mes réponses et quitter l\'espace'}</button>
+        ${confirmDel ? '<p class="small muted center">Tes réponses, tes mots, tes questions et vos discussions seront effacés. Cette action est irréversible.</p>' : ''}
         <button class="btn danger" data-act="logout">${confirmOut ? 'Confirmer : quitter cet espace sur cet appareil' : (local ? "Terminer l'essai" : 'Se déconnecter de cet appareil')}</button>
       </div>`);
   }
@@ -432,6 +481,7 @@
       <div class="dots" aria-label="${pin.buf.length} chiffre(s) saisi(s)">${[0, 1, 2, 3].map((i) => `<span class="${i < pin.buf.length ? 'on' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-act="key" data-v="${n}">${n}</button>`).join('')}
         <button class="blank" aria-hidden="true" tabindex="-1"></button><button data-act="key" data-v="0">0</button><button data-act="key" data-v="del" aria-label="Effacer">⌫</button></div>
+      ${pin.mode === 'unlock' && localStorage.getItem(BIO_KEY) && window.PublicKeyCredential ? '<button class="btn ghost" style="margin-top:24px;max-width:300px" data-act="biounlock">Empreinte ou visage</button>' : ''}
       ${pin.mode === 'unlock' ? `<form data-form="pinreset" style="margin-top:28px" class="stack"><p class="small muted">Code oublié ? Saisis votre code couple pour le réinitialiser.</p>
         <input name="code" class="code-input" type="text" maxlength="9" aria-label="Code couple" autocomplete="off"><button class="btn quiet" type="submit">Réinitialiser</button></form>`
         : '<button class="btn quiet" style="margin-top:20px" data-act="pincancel">Annuler</button>'}</main>`;
@@ -473,7 +523,7 @@
   const actions = {
     go(el) { view = el.dataset.v; render(); },
     async tab(el) {
-      view = el.dataset.v; editing = null; confirmOut = false; render();
+      view = el.dataset.v; editing = null; confirmOut = false; confirmDel = false; render();
       try { await refresh(); if (view !== 'deck') render(); } catch (e) {}
     },
     async answer(el) {
@@ -489,7 +539,7 @@
       try {
         await api().setAnswer(session, qid, v, note);
         await refresh();
-        if (state.matches.some((m) => m.q === qid) && !before.has(qid)) { toast('Nouveau match à découvrir'); }
+        if (state.matches.some((m) => m.q === qid) && !before.has(qid)) celebrate(qid);
         if (view !== 'deck') render(); else document.querySelector('.tabs') && (document.querySelector('.tabs').outerHTML = shellTabs());
       } catch (e) { toast(e.message); }
     },
@@ -536,8 +586,43 @@
     async delq(el) {
       try { await api().deleteQuestion(session, el.dataset.id); await refresh(); render(); toast('Question supprimée'); } catch (e) { toast(e.message); }
     },
+    async pin(el) { const m = state.matches.find((x) => x.key === el.dataset.k); if (!m) return; await api().setMatchFlag(session, m.key, 'pin', !m.pin_mine); await refresh(); render(); },
+    async done(el) {
+      const m = state.matches.find((x) => x.key === el.dataset.k); if (!m) return;
+      await api().setMatchFlag(session, m.key, 'done', !m.done_at); await refresh(); render();
+      toast(m.done_at ? 'Remis dans vos envies' : 'Ajouté à vos souvenirs');
+    },
+    thread(el) { openThread = openThread === el.dataset.k ? null : el.dataset.k; const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
+    opennote(el) { const o = prefs().opened || []; o.push(el.dataset.k); setPrefs({ opened: o }); const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
+    tonight(el) {
+      const pool = activeMatches().filter((m) => qmap[m.q].kind === el.dataset.v && m.key !== tonight);
+      if (!pool.length) return toast(el.dataset.v === 'q' ? 'Pas encore d\'autre envie du quotidien' : 'Pas encore d\'autre envie intime');
+      tonight = pool[Math.floor(Math.random() * pool.length)].key; viewMatches(); window.scrollTo(0, 0);
+    },
+    async bioon() {
+      try {
+        const cred = await navigator.credentials.create({ publicKey: {
+          challenge: rnd(32), rp: { name: 'Entre nous', id: location.hostname },
+          user: { id: rnd(16), name: 'entre-nous', displayName: 'Entre nous' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+        localStorage.setItem(BIO_KEY, b64(cred.rawId)); render(); toast('Déverrouillage biométrique activé');
+      } catch (e) { toast("Ce téléphone n'a pas permis d'activer l'empreinte ou le visage"); }
+    },
+    biooff() { localStorage.removeItem(BIO_KEY); render(); toast('Déverrouillage biométrique désactivé'); },
+    async biounlock() {
+      try {
+        await navigator.credentials.get({ publicKey: { challenge: rnd(32), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+          allowCredentials: [{ type: 'public-key', id: unb64(localStorage.getItem(BIO_KEY)) }] } });
+        pin = null; await start();
+      } catch (e) { toast('Non reconnu : utilise ton code'); }
+    },
+    async delme() {
+      if (!confirmDel) { confirmDel = true; return render(); }
+      await api().deleteMe(session); confirmDel = false; confirmOut = true; actions.logout();
+    },
     pinset() { pin = { mode: 'set1', buf: '', first: '' }; render(); },
-    pinoff() { localStorage.removeItem(PIN_KEY); render(); toast('Code retiré'); },
+    pinoff() { localStorage.removeItem(PIN_KEY); localStorage.removeItem(BIO_KEY); render(); toast('Code retiré'); },
     pincancel() { pin = null; render(); },
     async key(el) {
       const k = el.dataset.v;
@@ -557,10 +642,27 @@
       if (!confirmOut) { confirmOut = true; return render(); }
       if (session.mode === 'local') { API.clearLocal(); localStorage.removeItem('duo.prefs.l0'); localStorage.removeItem('duo.prefs.l1'); }
       else localStorage.removeItem('duo.prefs.r');
-      API.clearSession(); localStorage.removeItem(PIN_KEY);
+      API.clearSession(); localStorage.removeItem(PIN_KEY); localStorage.removeItem(BIO_KEY);
       session = null; state = null; confirmOut = false; view = 'landing'; render();
     }
   };
+
+  // Animation de match : les deux cercles se rejoignent.
+  function celebrate(qid) {
+    const q = qmap[qid]; if (!q) return;
+    const o = document.createElement('div'); o.className = 'overlay'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Nouveau match');
+    o.innerHTML = `<div class="ovbox"><div class="rings big" aria-hidden="true"><span></span><span></span></div>
+      <h2>C'est un match</h2><p class="dq">${esc(q.text)}</p>
+      <button class="btn" data-go="1">Voir le match</button><button class="btn quiet" data-go="0">Continuer les questions</button></div>`;
+    o.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-go]'); if (!b && e.target !== o) return;
+      o.remove(); if (b && b.dataset.go === '1') { view = 'matches'; render(); }
+    });
+    document.body.appendChild(o); const first = o.querySelector('button'); if (first) first.focus();
+  }
+  const b64 = (buf) => btoa(String.fromCharCode.apply(null, new Uint8Array(buf)));
+  const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
 
   function shellTabs() {
     const tmp = document.createElement('div'); tmp.innerHTML = shell(''); return tmp.querySelector('.tabs').outerHTML;
@@ -576,6 +678,10 @@
       invite = Object.assign({ code }, inv); view = 'invite'; render();
     },
     async join(f) { const r = await API.remote.joinCouple(invite.code, f.name.value); await enter({ mode: 'remote', token: r.token }); },
+    async msg(f) {
+      const key = f.key.value; await api().postMessage(session, key, f.body.value.trim());
+      await refresh(); openThread = key; const y = window.scrollY; viewMatches(); window.scrollTo(0, y);
+    },
     async restore(f) {
       const m = f.link.value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
       if (!m) throw new Error('Lien personnel non reconnu');
@@ -588,7 +694,7 @@
       const typed = f.code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
       const s = API.session(); const st = await API.for(s).getState(s);
       if (typed !== st.code) throw new Error('Code couple incorrect');
-      localStorage.removeItem(PIN_KEY); pin = null; toast('Code PIN retiré'); await start();
+      localStorage.removeItem(PIN_KEY); localStorage.removeItem(BIO_KEY); pin = null; toast('Code PIN retiré'); await start();
     }
   };
 
