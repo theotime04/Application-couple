@@ -535,7 +535,7 @@
       <div class="stack"><button class="btn" data-act="share">Envoyer l'invitation</button>
       <button class="btn ghost" data-act="tab" data-v="deck">Commencer à répondre</button></div>
       ${pushSupported() && localStorage.getItem('duo.push') !== '1' ? `<div class="card sage"><h3>Être prévenu(e) quand elle répond</h3>
-        <p class="small" style="margin:6px 0 12px">Autorise les notifications pour savoir quand un match ou un message arrive.</p>
+        <p class="small" style="margin:6px 0 12px">Autorise les notifications pour savoir quand un match ou un message arrive. Elles restent discrètes : un texte neutre (« Tu as un nouveau message » ou « Du nouveau vous attend »), sans prénom, sans le contenu du message ni la proposition, et sans son. Pour les matchs, au plus une toutes les 6 heures.</p>
         <button class="btn ghost" data-act="pushon">Autoriser les notifications</button></div>` : ''}</main>`;
   }
 
@@ -758,7 +758,7 @@
     const inst = installHTML(true); if (inst) return inst;
     if (session.mode === 'remote' && pushSupported() && localStorage.getItem('duo.push') !== '1' && !localStorage.getItem('duo.nopush') && Notification.permission !== 'denied') {
       return `<div class="card sage" style="margin-bottom:16px"><h3>Être prévenu(e) sans ouvrir l'appli</h3>
-        <p class="small" style="margin:6px 0 12px">Une notification quand ta moitié t'écrit, et de temps en temps pour vos nouveaux matchs (au plus une toutes les 6 heures, sans aucun détail affiché).</p>
+        <p class="small" style="margin:6px 0 12px">Une notification quand ta moitié t'écrit ou quand de nouveaux matchs arrivent. Elles restent discrètes : un texte neutre (« Tu as un nouveau message » ou « Du nouveau vous attend »), sans prénom, sans le contenu du message ni la proposition, et sans son. Pour les matchs, au plus une toutes les 6 heures.</p>
         <button class="btn" data-act="pushon">Autoriser les notifications</button><button class="btn quiet" data-act="nopush">Plus tard</button></div>`;
     }
     if (state.can_add && done >= SOFT_START && localStorage.getItem('duo.askday') !== todayKey()) {
@@ -773,7 +773,7 @@
     const on = localStorage.getItem('duo.push') === '1';
     let body;
     if (!pushSupported()) body = `<p class="small muted" style="margin-top:8px">${isIOS && !standalone() ? "Sur iPhone, les notifications ne fonctionnent qu'une fois l'appli installée sur l'écran d'accueil. Installe-la, puis reviens ici." : "Ce navigateur ne permet pas les notifications."}</p>`;
-    else body = `<p class="small muted" style="margin-top:8px">${on ? 'Activées sur cet appareil.' : 'Pour être prévenu(e) sans ouvrir l\'appli.'} Un message de ta moitié : une notification. De nouveaux matchs : au plus une notification toutes les 6 heures, sans aucun détail affiché.</p>
+    else body = `<p class="small muted" style="margin-top:8px">${on ? 'Activées sur cet appareil.' : 'Pour être prévenu(e) sans ouvrir l\'appli.'} Elles restent discrètes : un texte neutre (« Tu as un nouveau message » ou « Du nouveau vous attend »), sans prénom, sans le contenu du message ni la proposition, et sans son. Pour les matchs, au plus une toutes les 6 heures.</p>
       <button class="btn ghost" data-act="${on ? 'pushoff' : 'pushon'}">${on ? 'Désactiver les notifications' : 'Activer les notifications'}</button>`;
     return `<div class="card"><h3>Notifications</h3>${body}</div>`;
   }

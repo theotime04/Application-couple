@@ -41,7 +41,7 @@ Sans Supabase, le bouton **Essayer sur cet appareil** permet de tester à deux s
 
 ## Notifications
 
-La fonction Edge `supabase/functions/notify` envoie les notifications au partenaire : une par message, et au plus une toutes les 6 heures pour les nouveaux matchs, sans détail. Elle se déploie avec `supabase functions deploy notify --no-verify-jwt`. Sur iPhone, il faut installer l'appli sur l'écran d'accueil avant d'activer les notifications.
+La fonction Edge `supabase/functions/notify` envoie les notifications au partenaire : une par message, et au plus une toutes les 6 heures pour les nouveaux matchs, sans détail. Le texte affiché est neutre et sans son (voir `sw.js`). Elle se déploie avec `supabase functions deploy notify --no-verify-jwt`. Sur iPhone, il faut installer l'appli sur l'écran d'accueil avant d'activer les notifications.
 
 ## Fichiers
 
