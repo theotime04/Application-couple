@@ -1,1 +1,44 @@
-# Application-couple
+# Entre nous
+
+Une web app à deux : chacun répond de son côté à des propositions (quotidien et intimité, moitié-moitié) et le couple ne découvre que ce qui fait envie aux deux.
+
+- 200 propositions originales : 100 du quotidien (sorties, maison, projets, communication) et 100 intimes sur 4 niveaux (doux, sensuel, épicé, très osé)
+- 5 réponses : Non, Plutôt non, Curieux·se, Oui, J'adore
+- Match dès que les deux sont au moins « Curieux·se » ; le niveau d'envie de chacun est affiché, avec une idée pour passer à l'action
+- Un « Non » ou « Plutôt non » n'est jamais révélé
+- Page d'accueil qui explique la démarche à la personne invitée, avec un mot personnel modifiable
+- Rythme libre ou progressif, bouton « Plus tard », réponses modifiables, questions personnalisées, progression, code PIN, installable sur téléphone
+
+## Mise en route (10 minutes)
+
+### 1. Base de données Supabase
+
+1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
+2. Ouvre **SQL Editor**, colle tout le contenu de `supabase/schema.sql`, puis **Run**.
+3. Dans **Project Settings → API**, copie l'URL du projet et la clé publique (`anon` / `publishable`).
+4. Colle ces deux valeurs dans `config.js`.
+
+La clé publique peut figurer dans ce dépôt : les tables sont fermées, le site ne peut appeler que les fonctions du schéma, et les matchs sont calculés côté serveur. Ne mets jamais la clé `service_role` ici.
+
+### 2. Mise en ligne avec GitHub Pages
+
+Dans le dépôt : **Settings → Pages → Deploy from a branch → `main` / `(root)`**.
+L'appli sera disponible sur `https://theotime04.github.io/Application-couple/`.
+
+### 3. Utilisation
+
+1. Ouvre le site, choisis **Créer notre espace**, relis ton mot d'accueil.
+2. Envoie le lien d'invitation à ta moitié : elle lit la page d'explication, puis rejoint l'espace.
+3. Sur téléphone : menu du navigateur → **Ajouter à l'écran d'accueil**.
+
+Sans Supabase, le bouton **Essayer sur cet appareil** permet de tester à deux sur un seul téléphone.
+
+## Fichiers
+
+| Fichier | Rôle |
+| --- | --- |
+| `js/questions.js` | Les 200 propositions et les idées d'action (modifiable librement) |
+| `js/app.js` | Écrans et logique |
+| `js/api.js` | Accès Supabase et mode essai |
+| `supabase/schema.sql` | Tables et fonctions sécurisées |
+| `config.js` | URL et clé publique Supabase |
