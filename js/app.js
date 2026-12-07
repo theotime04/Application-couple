@@ -9,6 +9,7 @@
   const BIO_KEY = 'duo.bio';
   let tonight = null;     // match tiré au sort pour « Ce soir »
   let openThread = null;  // discussion ouverte
+  let stick = null;       // discussion ouverte depuis « Messages non lus »
   let confirmDel = false;
 
   const app = document.getElementById('app');
@@ -79,7 +80,10 @@
   // Ordre des questions : le même pour les deux partenaires, car il ne dépend que du code du couple.
   // Deux files (quotidien, intime) ; les propositions miroir donner / recevoir se suivent.
   function buildOrder() {
-    const rank = (id) => hash(state.code + ':' + id);
+    // Hachage bien mélangé : sans cela, les questions d'un même thème sortaient à la suite.
+    const rank = (id) => { let h = 2166136261; const str = state.code + ':' + id;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+      h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16; return h >>> 0; };
     const byRank = (a, b) => rank(a.id) - rank(b.id) || (a.id < b.id ? -1 : 1);
     const custom = questions.filter((q) => q.id.startsWith('x:'));   // questions personnelles : en tête, par ordre d'ajout
     const builtin = questions.filter((q) => !q.id.startsWith('x:'));
@@ -246,7 +250,7 @@
     const tab = (id, label) => `<button data-act="tab" data-v="${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}>${ICONS[id]}${label}${id === 'matches' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
     return `
       <header class="topbar"><div class="brand">Entre <i>nous</i></div>
-        <div class="small muted">${esc(state.me.name)}${state.partner ? ' & ' + esc(state.partner.name) : ''}</div></header>
+        ${view === 'deck' ? '' : `<div class="small muted">${esc(state.me.name)}${state.partner ? ' & ' + esc(state.partner.name) : ''}</div>`}</header>
       <main class="page with-tabs">${inner}</main>
       <nav class="tabs" aria-label="Navigation"><div>${tab('deck', 'Questions')}${tab('matches', 'Matchs')}${tab('progress', 'Progression')}${tab('settings', 'Réglages')}</div></nav>`;
   }
@@ -255,7 +259,7 @@
     if (standalone() || (dismissible && localStorage.getItem('duo.noinstall'))) return '';
     return `<div class="card sage" style="margin-bottom:16px"><h3>Installer l'appli</h3>
       <p class="small" style="margin:6px 0 12px">Une icône sur ton écran d'accueil, en plein écran, comme une vraie appli.</p>
-      <button class="btn" data-act="install">Installer sur ce téléphone</button>
+      <button class="btn" data-act="install">Installer sur cet appareil</button>
       ${dismissible ? '<button class="btn quiet" data-act="noinstall">Plus tard</button>' : ''}</div>`;
   }
 
@@ -419,8 +423,10 @@
     if (openThread) markRead(openThread);
     const seen = new Set(prefs().seen);
     const rank = (m) => (m.pin_mine && m.pin_theirs ? 100 : 0) + (m.pin_mine || m.pin_theirs ? 20 : 0) + m.mine + m.theirs;
+    setPrefs({ seen: state.matches.map((m) => m.q) }); // la pastille de l'onglet se met à jour tout de suite
     const list = state.matches.filter((m) => qmap[m.q]).sort((a, b) => rank(b) - rank(a));
-    const act = list.filter((m) => !m.done_at), done = list.filter((m) => m.done_at);
+    const unread = list.filter((m) => unreadOf(m) || m.key === stick); // la discussion ouverte reste à sa place
+    const act = list.filter((m) => !m.done_at && !unread.includes(m)), done = list.filter((m) => m.done_at && !unread.includes(m));
     const both = act.filter((m) => m.pin_mine && m.pin_theirs);
     const rest = act.filter((m) => !(m.pin_mine && m.pin_theirs));
     const strong = rest.filter((m) => m.mine >= 4 && m.theirs >= 4);
@@ -430,11 +436,11 @@
     if (!state.partner) inner += `<div class="empty">Les matchs apparaîtront dès que ta moitié aura rejoint l'espace et répondu.</div><button class="btn ghost" data-act="share">Envoyer l'invitation</button>`;
     else if (!list.length) inner += `<div class="empty">Pas encore de match. Continuez à répondre chacun de votre côté : ils se dévoileront ici.</div>`;
     else {
-      const t = tonight && act.find((m) => m.key === tonight);
-      if (act.length) inner += `<div class="card rose tonight"><h3>Ce soir, on fait quoi ?</h3>
+      const t = tonight && activeMatches().find((m) => m.key === tonight);
+      if (activeMatches().length) inner += `<div class="card rose tonight"><h3>Ce soir, on fait quoi ?</h3>
         ${t ? `<p class="dq" style="margin:10px 0 4px">${esc(qmap[t.q].text)}</p><p class="small" style="margin:0 0 10px">${esc(ideaFor(t, qmap[t.q]))}</p>` : '<p class="small" style="margin:6px 0 12px">Tire au sort une de vos envies partagées.</p>'}
         <div class="duo"><button class="btn" data-act="tonight" data-v="q">${t ? 'Autre idée du quotidien' : 'Quotidien'}</button><button class="btn ghost" data-act="tonight" data-v="i">${t ? 'Autre idée intime' : 'Intime'}</button></div></div>`;
-      inner += sec('Épinglés par vous deux', both) + sec('Envies partagées', strong) + sec('À explorer ensemble', explore, "Au moins l'un de vous est curieux, sans être encore sûr.") + sec('Vos souvenirs', done, 'Les envies que vous avez réalisées.');
+      inner += sec('Messages non lus', unread) + sec('Épinglés par vous deux', both) + sec('Envies partagées', strong) + sec('À explorer ensemble', explore, "Au moins l'un de vous est curieux, sans être encore sûr.") + sec('Vos souvenirs', done, 'Les envies que vous avez réalisées.');
     }
     app.innerHTML = shell(inner);
     setPrefs({ seen: state.matches.map((m) => m.q) });
@@ -457,8 +463,8 @@
     const next = max < 4 ? `<p class="small muted" style="margin-top:14px">Encore ${Math.max(0, UNLOCK - answeredIn('i' + max))} réponse(s) dans « ${CATS['i' + max].label} » pour ouvrir « ${CATS['i' + (max + 1)].label} ».</p>` : '';
     app.innerHTML = shell(`<h1>Progression</h1>
       <div class="duo" style="margin-top:18px">
-        <div class="card"><div class="bignum">${done}</div><div class="small muted">réponses sur ${total}</div></div>
-        <div class="card rose"><div class="bignum">${state.matches.length}</div><div class="small">matchs, dont ${strong} envie(s) partagée(s)</div></div>
+        <div class="card"><div class="bignum">${done}</div><div class="small muted">réponse${done > 1 ? 's' : ''} sur ${total}</div></div>
+        <div class="card rose"><div class="bignum">${state.matches.length}</div><div class="small">match${state.matches.length > 1 ? 's' : ''}${strong ? `, dont ${strong} où vous dites oui tous les deux` : ''}</div></div>
       </div>
       <div class="card" style="margin-top:12px"><h3>Tes réponses par thème</h3>${bars}${next}</div>
       <p class="small muted" style="margin-top:12px">${state.partner ? esc(state.partner.name) + " a rejoint l'espace. Le détail de ses réponses reste secret : seuls vos matchs sont visibles." : "Ta moitié n'a pas encore rejoint l'espace."}</p>
@@ -677,7 +683,11 @@
       } catch (e) {}
       localStorage.removeItem('duo.push'); render(); toast('Notifications désactivées');
     },
-    thread(el) { openThread = openThread === el.dataset.k ? null : el.dataset.k; const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
+    thread(el) {
+      const m = state.matches.find((x) => x.key === el.dataset.k);
+      openThread = openThread === el.dataset.k ? null : el.dataset.k;
+      stick = openThread && m && (unreadOf(m) || stick === m.key) ? m.key : null;
+      const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
     opennote(el) { const o = prefs().opened || []; o.push(el.dataset.k); setPrefs({ opened: o }); const y = window.scrollY; viewMatches(); window.scrollTo(0, y); },
     tonight(el) {
       const pool = activeMatches().filter((m) => qmap[m.q].kind === el.dataset.v && m.key !== tonight);
@@ -755,16 +765,14 @@
   const b64url = (str) => { const pad = '='.repeat((4 - (str.length % 4)) % 4); return Uint8Array.from(atob((str + pad).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); };
   // Une seule invitation à la fois en haut des questions : installer, puis autoriser les notifications, puis la question du jour.
   function promoHTML(done) {
-    const inst = installHTML(true); if (inst) return inst;
+    const row = (title, text, act, label, attrs, skip) => `<div class="promo"><div><b>${title}</b><span>${text}</span></div>
+      <div class="promo-act"><button class="btn" data-act="${act}" ${attrs || ''}>${label}</button><button class="promo-x" data-act="${skip}" aria-label="Plus tard">×</button></div></div>`;
+    if (!standalone() && !localStorage.getItem('duo.noinstall')) return row("Installer l'appli", "Une icône sur ton écran d'accueil.", 'install', 'Installer', '', 'noinstall');
     if (session.mode === 'remote' && pushSupported() && localStorage.getItem('duo.push') !== '1' && !localStorage.getItem('duo.nopush') && Notification.permission !== 'denied') {
-      return `<div class="card sage" style="margin-bottom:16px"><h3>Être prévenu(e) sans ouvrir l'appli</h3>
-        <p class="small" style="margin:6px 0 12px">Une notification quand ta moitié t'écrit ou quand de nouveaux matchs arrivent. Elles restent discrètes : un texte neutre (« Tu as un nouveau message » ou « Du nouveau vous attend »), sans prénom, sans le contenu du message ni la proposition, et sans son. Pour les matchs, au plus une toutes les 6 heures.</p>
-        <button class="btn" data-act="pushon">Autoriser les notifications</button><button class="btn quiet" data-act="nopush">Plus tard</button></div>`;
+      return row('Notifications discrètes', 'Texte neutre, sans prénom ni détail, sans son.', 'pushon', 'Autoriser', '', 'nopush');
     }
     if (state.can_add && done >= SOFT_START && localStorage.getItem('duo.askday') !== todayKey()) {
-      return `<div class="card rose" style="margin-bottom:16px"><h3>Ta question du jour</h3>
-        <p class="small" style="margin:6px 0 12px">Chaque jour, tu peux glisser une proposition de ton cru parmi les questions. Ta moitié ne saura pas qu'elle vient de toi.</p>
-        <button class="btn" data-act="tab" data-v="addq">Proposer une question</button><button class="btn quiet" data-act="skipday">Pas aujourd'hui</button></div>`;
+      return row('Ta question du jour', "Glisse une proposition de ton cru, sans que l'autre sache qu'elle vient de toi.", 'tab', 'Proposer', 'data-v="addq"', 'skipday');
     }
     return '';
   }
