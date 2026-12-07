@@ -1,5 +1,5 @@
 /* Réseau d'abord, cache en secours : l'appli reste à jour et s'ouvre hors ligne. */
-const CACHE = 'entre-nous-v8';
+const CACHE = 'entre-nous-v9';
 const SHELL = ['./', 'index.html', 'css/style.css', 'config.js', 'js/questions.js', 'js/api.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -15,12 +15,13 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-/* Notifications : un message de ta moitié, ou de nouveaux matchs (jamais le détail). */
+/* Notifications discrètes : texte neutre choisi ici (jamais de prénom, de message ni de proposition), sans son ni vibration. */
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
-  e.waitUntil(self.registration.showNotification(d.title || 'Entre nous', {
-    body: d.body || 'Du nouveau vous attend', tag: d.tag || 'entre-nous', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png'
+  const body = d.tag === 'message' ? 'Tu as un nouveau message' : 'Du nouveau vous attend';
+  e.waitUntil(self.registration.showNotification('Entre nous', {
+    body, tag: d.tag || 'entre-nous', silent: true, renotify: false, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png'
   }));
 });
 self.addEventListener('notificationclick', (e) => {
