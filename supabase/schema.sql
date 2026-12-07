@@ -49,7 +49,7 @@ revoke all on couples, members, answers, custom_questions from anon, authenticat
 
 -- Code couple : 8 caractères sans lettres ambiguës
 create or replace function _new_code() returns text
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 declare
   alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   bytes bytea;
