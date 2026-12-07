@@ -231,3 +231,170 @@ grant execute on function
   get_state(uuid), set_answer(uuid, text, int, text), add_question(uuid, text, text),
   delete_question(uuid, uuid), set_welcome(uuid, text)
 to anon, authenticated;
+
+-- ============================================================
+-- Version 3 : miroirs supplémentaires, matchs réalisés, épingles,
+-- discussion par match, départ de l'espace.
+-- ============================================================
+insert into question_pairs (qid, other)
+select a, b from (values
+  ('i113','i151'),('i116','i152'),('i121','i153'),('i125','i154'),('i126','i155'),('i127','i156'),('i128','i157'),('i131','i158'),('i136','i159'),('i137','i160'),('i141','i161'),('i142','i162'),('i147','i163'),('i226','i251'),('i227','i252'),('i228','i253'),('i229','i254'),('i230','i255'),('i231','i256'),('i232','i257'),('i233','i258'),('i245','i259'),('i246','i260'),('i248','i261'),('i213','i262'),('i340','i351'),('i339','i352'),('i341','i353'),('i408','i451'),('i441','i452')) v(a, b)
+union all
+select b, a from (values
+  ('i113','i151'),('i116','i152'),('i121','i153'),('i125','i154'),('i126','i155'),('i127','i156'),('i128','i157'),('i131','i158'),('i136','i159'),('i137','i160'),('i141','i161'),('i142','i162'),('i147','i163'),('i226','i251'),('i227','i252'),('i228','i253'),('i229','i254'),('i230','i255'),('i231','i256'),('i232','i257'),('i233','i258'),('i245','i259'),('i246','i260'),('i248','i261'),('i213','i262'),('i340','i351'),('i339','i352'),('i341','i353'),('i408','i451'),('i441','i452')) v(a, b)
+on conflict (qid) do update set other = excluded.other;
+
+create table if not exists match_meta (
+  couple_id uuid not null references couples(id) on delete cascade,
+  key text not null,
+  done_at timestamptz,
+  pin1 boolean not null default false,
+  pin2 boolean not null default false,
+  primary key (couple_id, key)
+);
+create table if not exists match_messages (
+  id bigint generated always as identity primary key,
+  couple_id uuid not null references couples(id) on delete cascade,
+  key text not null,
+  author_id uuid not null references members(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists match_messages_idx on match_messages (couple_id, key, created_at);
+alter table match_meta enable row level security;
+alter table match_messages enable row level security;
+revoke all on match_meta, match_messages from anon, authenticated;
+
+-- Les matchs d'une personne. « key » identifie le match pour le couple
+-- (la proposition vue du côté de la personne qui a créé l'espace).
+create or replace function _matches(p_me uuid)
+returns table (q text, mine int, tq text, theirs int, note text, key text)
+language sql stable security definer set search_path = public as $$
+  select a.question_id, a.value::int, b.question_id, b.value::int, b.note,
+         case when me.role = 1 then a.question_id else b.question_id end
+  from members me
+  join members other on other.couple_id = me.couple_id and other.id <> me.id
+  join answers a on a.member_id = me.id
+  left join question_pairs p on p.qid = a.question_id
+  join answers b on b.member_id = other.id and b.question_id = coalesce(p.other, a.question_id)
+  where me.id = p_me and a.value >= 3 and b.value >= 3
+$$;
+revoke all on function _matches(uuid) from public, anon, authenticated;
+
+create or replace function get_state(p_token uuid)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare me members; other members; c couples;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  select * into c from couples where id = me.couple_id;
+  select * into other from members where couple_id = me.couple_id and id <> me.id;
+  return json_build_object(
+    'me', json_build_object('name', me.name, 'role', me.role),
+    'partner', case when other.id is null then null else json_build_object('name', other.name) end,
+    'code', c.code,
+    'welcome', c.welcome,
+    'answers', coalesce((select json_object_agg(question_id, value) from answers where member_id = me.id), '{}'::json),
+    'notes', coalesce((select json_object_agg(question_id, note) from answers where member_id = me.id and note is not null), '{}'::json),
+    'matches', coalesce((
+      select json_agg(json_build_object(
+        'q', m.q, 'mine', m.mine, 'tq', m.tq, 'theirs', m.theirs, 'note', m.note, 'key', m.key,
+        'done_at', mm.done_at,
+        'pin_mine', coalesce(case when me.role = 1 then mm.pin1 else mm.pin2 end, false),
+        'pin_theirs', coalesce(case when me.role = 1 then mm.pin2 else mm.pin1 end, false),
+        'msgs', coalesce((
+          select json_agg(json_build_object('mine', x.author_id = me.id, 'body', x.body, 'at', x.created_at) order by x.created_at)
+          from match_messages x where x.couple_id = me.couple_id and x.key = m.key), '[]'::json)))
+      from _matches(me.id) m
+      left join match_meta mm on mm.couple_id = me.couple_id and mm.key = m.key
+    ), '[]'::json),
+    'custom', coalesce((
+      select json_agg(json_build_object('id', q.id, 'text', q.text, 'cat', q.cat, 'mine', q.author_id = me.id) order by q.created_at)
+      from custom_questions q where q.couple_id = me.couple_id
+    ), '[]'::json),
+    'can_add', not exists (
+      select 1 from custom_questions q where q.author_id = me.id
+        and (q.created_at at time zone 'Europe/Paris')::date = (now() at time zone 'Europe/Paris')::date)
+  );
+end $$;
+
+-- Marquer un match comme réalisé ('done') ou l'épingler ('pin').
+create or replace function set_match_flag(p_token uuid, p_key text, p_flag text, p_on boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  if not exists (select 1 from _matches(me.id) m where m.key = p_key) then raise exception 'Ce match n''existe plus'; end if;
+  insert into match_meta (couple_id, key) values (me.couple_id, p_key) on conflict do nothing;
+  if p_flag = 'done' then
+    update match_meta set done_at = case when p_on then now() else null end where couple_id = me.couple_id and key = p_key;
+  elsif p_flag = 'pin' then
+    update match_meta set pin1 = case when me.role = 1 then p_on else pin1 end,
+                          pin2 = case when me.role = 2 then p_on else pin2 end
+    where couple_id = me.couple_id and key = p_key;
+  else
+    raise exception 'Action inconnue';
+  end if;
+end $$;
+
+create or replace function post_message(p_token uuid, p_key text, p_body text)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  if coalesce(trim(p_body), '') = '' then raise exception 'Message vide'; end if;
+  if not exists (select 1 from _matches(me.id) m where m.key = p_key) then raise exception 'Ce match n''existe plus'; end if;
+  if (select count(*) from match_messages where couple_id = me.couple_id and key = p_key) >= 300 then
+    raise exception 'Cette discussion est pleine';
+  end if;
+  insert into match_messages (couple_id, key, author_id, body) values (me.couple_id, p_key, me.id, left(trim(p_body), 500));
+end $$;
+
+-- Quitter l'espace : efface mes réponses, mes mots, mes questions et les discussions.
+create or replace function delete_me(p_token uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  delete from match_messages where couple_id = me.couple_id;
+  delete from match_meta where couple_id = me.couple_id;
+  delete from members where id = me.id;
+  if not exists (select 1 from members where couple_id = me.couple_id) then
+    delete from couples where id = me.couple_id;
+  end if;
+end $$;
+
+-- Rejoindre : prend la place libre (utile si la personne qui a créé l'espace est partie).
+create or replace function join_couple(p_code text, p_name text)
+returns json language plpgsql security definer set search_path = public as $$
+declare c couples; m members;
+begin
+  if coalesce(trim(p_name), '') = '' then raise exception 'Prénom manquant'; end if;
+  select * into c from couples where code = upper(replace(p_code, '-', '')) for update;
+  if c.id is null then raise exception 'Code inconnu'; end if;
+  if (select count(*) from members where couple_id = c.id) >= 2 then
+    raise exception 'Cet espace est déjà complet';
+  end if;
+  insert into members (couple_id, name, role)
+  values (c.id, left(trim(p_name), 40), case when exists (select 1 from members where couple_id = c.id and role = 1) then 2 else 1 end)
+  returning * into m;
+  return json_build_object('code', c.code, 'token', m.token);
+end $$;
+
+create or replace function get_invite(p_code text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare c couples;
+begin
+  select * into c from couples where code = upper(replace(p_code, '-', ''));
+  if c.id is null then return null; end if;
+  return json_build_object(
+    'creator', (select name from members where couple_id = c.id order by role limit 1),
+    'welcome', c.welcome,
+    'full', (select count(*) from members where couple_id = c.id) >= 2
+  );
+end $$;
+
+grant execute on function set_match_flag(uuid, text, text, boolean), post_message(uuid, text, text), delete_me(uuid) to anon, authenticated;

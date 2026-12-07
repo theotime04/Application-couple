@@ -1,4 +1,5 @@
-/* 400 propositions originales : 200 du quotidien, 200 intimes.
+/* 430 propositions originales : 200 du quotidien, 230 intimes (dont les miroirs donner / recevoir).
+   Le tirage choisit d'abord quotidien ou intime à pile ou face : la proportion reste 50/50.
    Les nouvelles s'ajoutent toujours en fin de liste : les identifiants restent stables.
    Chaque proposition se lit avec la question : « Est-ce que ça te dirait ? » */
 window.CATS = {
@@ -271,7 +272,20 @@ window.QDATA = {
     "Recevoir un massage des épaules et de la nuque en fin de journée",
     "S'embrasser longuement avec la langue, sans se presser",
     "Se déshabiller entièrement et simplement se regarder",
-    "Entendre « j'ai envie de toi », dit doucement, sans que cela doive aller plus loin"
+    "Entendre « j'ai envie de toi », dit doucement, sans que cela doive aller plus loin",
+    "Caresser les cheveux de l'autre jusqu'à ce qu'il ou elle s'endorme",
+    "Envoyer un message tendre pour dire à l'autre que j'ai envie de lui ou d'elle",
+    "Couvrir tout le corps de l'autre de baisers",
+    "Offrir un massage des pieds après une longue journée",
+    "Enlacer l'autre par derrière et l'embrasser longuement dans le cou",
+    "Offrir un massage du cuir chevelu",
+    "Offrir un massage des mains et des bras",
+    "Caresser le dos nu de l'autre du bout des doigts",
+    "Embrasser l'autre sur le front, les paupières, le bout du nez",
+    "Embrasser l'autre le long de la colonne vertébrale",
+    "Embrasser les mains et l'intérieur des poignets de l'autre",
+    "Écrire une lettre où je décris ce que j'aime dans le corps de l'autre",
+    "Offrir un massage des épaules et de la nuque en fin de journée"
   ],
   i2: [
     "Se faire un massage à l'huile, entièrement nus",
@@ -323,7 +337,19 @@ window.QDATA = {
     "Être embrassé(e) partout, sauf là où j'en ai le plus envie",
     "Recevoir des caresses sur les fesses et le bas du dos",
     "Faire l'amour sur le canapé",
-    "Faire l'amour dans la baignoire"
+    "Faire l'amour dans la baignoire",
+    "Embrasser les seins ou le torse de l'autre",
+    "Caresser ou embrasser les tétons de l'autre",
+    "Embrasser l'intérieur des cuisses de l'autre",
+    "Embrasser le ventre de l'autre, en descendant lentement",
+    "Offrir un massage des fesses",
+    "Caresser l'autre par-dessus ses sous-vêtements",
+    "Embrasser et mordiller légèrement le cou de l'autre",
+    "Mordiller le lobe de l'oreille de l'autre",
+    "Tirer doucement les cheveux de l'autre pendant un baiser",
+    "Offrir un massage qui glisse peu à peu vers les zones intimes",
+    "Caresser les fesses et le bas du dos de l'autre",
+    "Bander les yeux de l'autre et le ou la caresser"
   ],
   i3: [
     "Essayer un jouet intime ensemble",
@@ -375,7 +401,10 @@ window.QDATA = {
     "Stimuler le clitoris pendant la pénétration",
     "Massage des testicules ou du périnée pendant les caresses",
     "Faire l'amour plusieurs fois dans la même nuit",
-    "Réveiller l'autre, ou être réveillé(e), par du sexe oral"
+    "Réveiller l'autre, ou être réveillé(e), par du sexe oral",
+    "Donner des morsures et des suçons",
+    "Agripper fermement les hanches ou les fesses de l'autre",
+    "Tirer les cheveux de l'autre pendant l'amour"
   ],
   i4: [
     "Faire l'amour en plein air, dans un endroit isolé",
@@ -427,7 +456,9 @@ window.QDATA = {
     "Échanger des vidéos intimes tournées pour l'autre",
     "Enchaîner plusieurs orgasmes, guidé(e) par l'autre",
     "Être privé(e) d'orgasme toute une soirée, sur décision de l'autre",
-    "Faire l'amour pendant les règles"
+    "Faire l'amour pendant les règles",
+    "Donner des caresses anales",
+    "Tenir fermement les poignets de l'autre pendant l'amour"
   ]
 };
 
@@ -445,7 +476,7 @@ window.IDEAS = {
 
 /* Propositions miroir (donner / recevoir) : le match se fait en croisé.
    Cette liste doit rester identique à la table question_pairs de supabase/schema.sql. */
-window.PAIRS = [["i103", "i104"], ["i205", "i206"], ["i219", "i220"], ["i234", "i235"], ["i237", "i238"], ["i242", "i243"], ["i306", "i307"], ["i310", "i311"], ["i313", "i314"], ["i326", "i327"], ["i329", "i330"], ["i337", "i338"], ["i344", "i345"], ["i403", "i404"], ["i417", "i418"], ["i426", "i427"], ["i428", "i429"], ["i430", "i431"], ["i432", "i433"], ["i434", "i435"], ["i439", "i440"]];
+window.PAIRS = [["i103", "i104"], ["i205", "i206"], ["i219", "i220"], ["i234", "i235"], ["i237", "i238"], ["i242", "i243"], ["i306", "i307"], ["i310", "i311"], ["i313", "i314"], ["i326", "i327"], ["i329", "i330"], ["i337", "i338"], ["i344", "i345"], ["i403", "i404"], ["i417", "i418"], ["i426", "i427"], ["i428", "i429"], ["i430", "i431"], ["i432", "i433"], ["i434", "i435"], ["i439", "i440"], ["i113", "i151"], ["i116", "i152"], ["i121", "i153"], ["i125", "i154"], ["i126", "i155"], ["i127", "i156"], ["i128", "i157"], ["i131", "i158"], ["i136", "i159"], ["i137", "i160"], ["i141", "i161"], ["i142", "i162"], ["i147", "i163"], ["i226", "i251"], ["i227", "i252"], ["i228", "i253"], ["i229", "i254"], ["i230", "i255"], ["i231", "i256"], ["i232", "i257"], ["i233", "i258"], ["i245", "i259"], ["i246", "i260"], ["i248", "i261"], ["i213", "i262"], ["i340", "i351"], ["i339", "i352"], ["i341", "i353"], ["i408", "i451"], ["i441", "i452"]];
 
 /* Explications affichées par la bulle « ? ». */
 window.CAT_NOTES = {
@@ -525,4 +556,16 @@ window.NOTES = {
   "i448": "L'autre continue de te stimuler après un premier orgasme pour en provoquer d'autres. C'est intense : gardez un mot pour dire stop.",
   "i449": "L'autre te fait monter très haut sans te laisser jouir, pour faire durer l'envie. Un jeu de frustration choisi ensemble.",
   "i450": "Aucun risque particulier, c'est une question d'envie et de confort. Une serviette sur le lit ou la douche simplifient les choses."
+};
+
+/* Couleur, fond de carte et pictogramme de chaque thème. */
+window.CAT_STYLE = {
+  so: { bg: '#DDE8F0', fg: '#2F4A5E', card: '#F3F8FB', icon: '<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>' },
+  ma: { bg: '#E4EADC', fg: '#4F5E42', card: '#F5F8F1', icon: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>' },
+  pr: { bg: '#F6E6C4', fg: '#6E4E12', card: '#FCF6E6', icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 14.5l1.5-4 4-1.5-1.5 4z"/>' },
+  co: { bg: '#E9DDF0', fg: '#553A66', card: '#F8F3FB', icon: '<path d="M4 5h16v11h-9l-5 4v-4H4z"/>' },
+  i1: { bg: '#F4D9CF', fg: '#8F4630', card: '#FCEFE8', icon: '<path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z"/>' },
+  i2: { bg: '#F4D9CF', fg: '#8F4630', card: '#F8DFD3', icon: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>' },
+  i3: { bg: '#F4D9CF', fg: '#8F4630', card: '#F1C8B8', icon: '<path d="M12 3c4 4 6 7 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 1 2 2 2 2 2 0-3 1-6 2-8z"/>' },
+  i4: { bg: '#F4D9CF', fg: '#8F4630', card: '#E5AB96', icon: '<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>' }
 };
