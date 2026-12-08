@@ -10,6 +10,7 @@ Une web app à deux : chacun répond de son côté à des propositions (quotidie
 - Un mot personnel peut accompagner une réponse : il n'est lu qu'en cas de match
 - Une question personnelle par jour et par personne, anonyme pour l'autre
 - Bulle « ? » qui explique chaque proposition
+- Histoires guidées : une voix (synthèse vocale du téléphone) lit chaque étape d'un jeu intime et laisse le temps de la vivre
 - Matchs : épingler, marquer « C'est fait », discuter, tirage « Ce soir », envie du jour
 - Déverrouillage par empreinte ou visage (en plus du code PIN), suppression de ses données
 - Un « Non » ou « Plutôt non » n'est jamais révélé

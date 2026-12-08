@@ -12,6 +12,8 @@
   const STYLE = window.CAT_STYLE || {};
   const BIO_KEY = 'duo.bio';
   let tonight = null;     // match tiré au sort pour « Ce soir »
+  let story = null;       // histoire guidée en cours : { s, i, recv, playing, left, tick, token, lock }
+  let storyRecv = 1;      // qui reçoit : 0 = moi, 1 = ma moitié
   let openMatch = null;   // match déplié dans la liste
   let openThread = null;  // discussion ouverte
   let recent = new Set();  // discussions avec du nouveau depuis l'ouverture de la page des matchs
@@ -193,7 +195,7 @@
     banner(`Nouveau message ${de(state.partner.name)}`, qmap[m.q].text, () => { recent.add(m.key); openThread = m.key; openMatch = m.key; view = 'matches'; render(); });
   }
   async function sync() {
-    if (document.hidden || !session || !state || pin || !state.me) return;
+    if (document.hidden || !session || !state || pin || !state.me || story) return;
     try {
       const cfgBefore = JSON.stringify(state.config);
       await refresh(); announceNew(); announceMessages();
@@ -593,6 +595,7 @@
         <div class="duo"><button class="btn" data-act="tonight" data-v="q">${t ? 'Autre idée du quotidien' : 'Quotidien'}</button><button class="btn ghost" data-act="tonight" data-v="i">${t ? 'Autre idée intime' : 'Intime'}</button></div></div>`;
       inner += sec('Messages récents', unread) + sec('Épinglés par vous deux', both) + sec('Envies partagées', strong) + sec('À explorer ensemble', explore, "Au moins l'un de vous est curieux, sans être encore sûr.") + sec('Vos souvenirs', done, 'Les envies que vous avez réalisées.');
     }
+    inner += `<button class="daycard storycard" data-act="tab" data-v="stories"><span class="small">Histoires guidées</span><span class="dq">Une voix vous dit quoi faire, étape par étape.</span></button>`;
     app.innerHTML = shell(inner);
     setPrefs({ seen: state.matches.map((m) => m.q) });
   }
@@ -689,6 +692,88 @@
     app.innerHTML = forced ? `<main class="page">${inner}</main>` : shell(inner);
   }
 
+  /* ---------- histoires guidées ---------- */
+  const STORIES = window.STORIES || [];
+  const canSpeak = () => 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  const frVoices = () => (canSpeak() ? speechSynthesis.getVoices() : []).filter((v) => /^fr/i.test(v.lang));
+  function pickVoice() {
+    const vs = frVoices(); const saved = localStorage.getItem('duo.voice');
+    return vs.find((v) => v.name === saved) || vs.find((v) => /natural|premium|enhanced|améli|audrey|aurélie|thomas|google/i.test(v.name)) || vs[0] || null;
+  }
+  function storyText(t) {
+    const me = state.me.name, other = state.partner ? state.partner.name : 'ta moitié';
+    return t.replace(/\{R\}/g, story.recv === 0 ? me : other).replace(/\{G\}/g, story.recv === 0 ? other : me);
+  }
+  function stopStory() {
+    if (canSpeak()) speechSynthesis.cancel();
+    if (!story) return;
+    clearInterval(story.tick); story.playing = false; story.token = null;
+    if (story.lock) { story.lock.release().catch(() => {}); story.lock = null; }
+  }
+  const countText = () => (!story.playing ? (story.i === story.s.steps.length - 1 && !story.left ? 'Fin de l\'histoire' : 'En pause') : (story.left > 0 ? `Prenez votre temps… ${story.left} s` : 'Écoutez…'));
+  // Lit l'étape, laisse le temps de la vivre, puis passe à la suivante.
+  function playStep() {
+    const step = story.s.steps[story.i];
+    clearInterval(story.tick); story.left = 0; story.playing = true; viewStory();
+    if (!story.lock && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (story) story.lock = l; else l.release(); }).catch(() => {});
+    const token = story.token = Math.random();
+    const after = () => {
+      if (!story || story.token !== token || !story.playing) return;
+      if (!step.p) { story.playing = false; return viewStory(); }
+      story.left = step.p; const c = document.getElementById('cnt'); if (c) c.textContent = countText();
+      story.tick = setInterval(() => {
+        if (!story || story.token !== token) return;
+        story.left--;
+        if (story.left > 0) { const el = document.getElementById('cnt'); if (el) el.textContent = countText(); return; }
+        clearInterval(story.tick);
+        if (story.i < story.s.steps.length - 1) { story.i++; playStep(); } else { story.playing = false; viewStory(); }
+      }, 1000);
+    };
+    if (canSpeak() && localStorage.getItem('duo.mute') !== '1') {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(storyText(step.t)); const v = pickVoice();
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'fr-FR';
+      u.rate = Number(localStorage.getItem('duo.rate') || 0.85); u.pitch = 0.95;
+      u.onend = after; u.onerror = after;
+      speechSynthesis.speak(u);
+    } else setTimeout(after, 5000); // sans voix : on laisse le temps de lire
+  }
+  function viewStories() {
+    const me = state.me.name, other = state.partner ? state.partner.name : 'Ma moitié';
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="matches">← Matchs</button><h1>Histoires guidées</h1>
+      <p class="muted small" style="margin:6px 0 14px">Posez le téléphone près de vous et montez le son. Une voix lit chaque étape, puis vous laisse le temps de la vivre. Un mot arrête tout : « pause ».</p>
+      <div class="card"><h3>Qui se laisse faire ce soir ?</h3>
+        <div class="seg" style="margin-top:12px" role="group" aria-label="Qui reçoit"><button data-act="storyrecv" data-v="1" class="${storyRecv === 1 ? 'on' : ''}">${esc(other)}</button><button data-act="storyrecv" data-v="0" class="${storyRecv === 0 ? 'on' : ''}">${esc(me)}</button></div></div>
+      <div class="stack" style="margin-top:16px">${STORIES.map((x) => `<div class="card" style="background:${st('i' + x.level).card};border-color:transparent">
+        <div>${tagHTML({ cat: 'i' + x.level })} <span class="tag plain">${x.minutes} min environ</span></div>
+        <div class="qtext" style="font-family:var(--serif);font-size:1.3rem;margin:12px 0 6px">${esc(x.title)}</div>
+        <p style="margin:0 0 6px">${esc(x.intro)}</p><p class="small muted" style="margin:0 0 12px">À prévoir : ${esc(x.needs)}.</p>
+        <button class="btn" data-act="storyplay" data-id="${x.id}">Écouter</button></div>`).join('')}</div>
+      <p class="small muted center" style="margin-top:14px">${canSpeak() ? 'La voix est celle de la synthèse vocale de ton téléphone.' : "Ce navigateur n'a pas de voix : les étapes s'affichent et avancent seules."}</p>`);
+  }
+  function viewStory() {
+    if (!story) return viewStories();
+    const n = story.s.steps.length; const vs = frVoices(); const cur = pickVoice(); const rate = localStorage.getItem('duo.rate') || '0.85';
+    const y = window.scrollY;
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="stories">← Histoires</button>
+      <div class="storybox" style="background:${st('i' + story.s.level).card}">
+        <div class="small muted">${esc(story.s.title)} · étape ${story.i + 1} sur ${n}</div>
+        <div class="track" style="margin:10px 0 18px"><i class="fill" style="display:block;height:100%;width:${Math.round((story.i + 1) / n * 100)}%;background:var(--terra);border-radius:99px"></i></div>
+        <p class="storytext" aria-live="polite">${esc(storyText(story.s.steps[story.i].t))}</p>
+        <p id="cnt" class="small muted" style="margin:14px 0 0">${countText()}</p>
+      </div>
+      <div class="mactions" style="margin-top:14px">
+        <button data-act="storyprev" ${story.i === 0 ? 'disabled' : ''}>◀ Précédent</button>
+        <button data-act="storytoggle" class="on">${story.playing ? 'Pause' : (story.i === n - 1 && !story.playing && story.left === 0 ? 'Réécouter' : 'Reprendre')}</button>
+        <button data-act="storynext" ${story.i === n - 1 ? 'disabled' : ''}>Suivant ▶</button>
+      </div>
+      <div class="card" style="margin-top:16px"><h3>Voix</h3>
+        ${vs.length > 1 ? `<label for="voice" style="margin-top:10px">Choix de la voix</label><select id="voice" data-change="voice">${vs.map((v) => `<option value="${esc(v.name)}" ${cur && cur.name === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : ''}
+        <div class="seg" style="margin-top:12px" role="group" aria-label="Vitesse"><button data-act="storyrate" data-v="0.75" class="${rate === '0.75' ? 'on' : ''}">Lente</button><button data-act="storyrate" data-v="0.85" class="${rate !== '0.75' ? 'on' : ''}">Posée</button></div>
+        <p class="small muted" style="margin:10px 0 0">Voix de synthèse du téléphone. Les voix dites « améliorées » ou « naturelles », à télécharger dans les réglages du téléphone, sont nettement plus agréables.</p></div>`);
+    window.scrollTo(0, y);
+  }
+
   function viewAddq() {
     app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="deck">← Questions</button><h1>Ta question du jour</h1>${addFormHTML()}`);
   }
@@ -741,7 +826,7 @@
       return viewLanding();
     }
     if (state && !state.config && view !== 'share') return viewConfig();
-    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, config: viewConfig, share: viewShare }[view] || viewDeck)();
+    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, config: viewConfig, stories: viewStories, story: viewStory, share: viewShare }[view] || viewDeck)();
   }
 
   async function enter(s, firstView) {
@@ -764,6 +849,7 @@
   const actions = {
     go(el) { view = el.dataset.v; render(); },
     async tab(el) {
+      if (story) { stopStory(); story = null; }
       if (el.dataset.v !== 'matches' || view !== 'matches') recent = new Set();
       view = el.dataset.v; editing = null; confirmOut = false; confirmDel = false; render();
       try { await refresh(); if (view !== 'deck') render(); } catch (e) {}
@@ -853,6 +939,15 @@
       } catch (e) {}
       localStorage.removeItem('duo.push'); render(); toast('Notifications désactivées');
     },
+    storyrecv(el) { storyRecv = Number(el.dataset.v); viewStories(); },
+    storyplay(el) {
+      const s0 = STORIES.find((x) => x.id === el.dataset.id); if (!s0) return;
+      story = { s: s0, i: 0, recv: storyRecv, playing: false, left: 0 }; view = 'story'; window.scrollTo(0, 0); playStep();
+    },
+    storytoggle() { if (!story) return; if (story.playing) { stopStory(); viewStory(); } else playStep(); },
+    storynext() { if (story && story.i < story.s.steps.length - 1) { story.i++; playStep(); } },
+    storyprev() { if (story && story.i > 0) { story.i--; playStep(); } },
+    storyrate(el) { localStorage.setItem('duo.rate', el.dataset.v); if (story && story.playing) playStep(); else viewStory(); },
     openmatch(el) {
       const k = el.dataset.k; const closing = openMatch === k || openThread === k;
       openMatch = closing ? null : k; if (closing || openThread !== k) { openThread = null; }
@@ -1012,6 +1107,11 @@
     const fn = actions[el.dataset.act]; if (!fn) return;
     Promise.resolve(fn(el)).catch((err) => toast(err.message || 'Une erreur est survenue'));
   });
+  app.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-change]'); if (!el) return;
+    if (el.dataset.change === 'voice') { localStorage.setItem('duo.voice', el.value); if (story && story.playing) playStep(); }
+  });
+  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { if (view === 'story' && story && !story.playing) viewStory(); };
   app.addEventListener('submit', (e) => {
     const f = e.target.closest('[data-form]'); if (!f) return;
     e.preventDefault();
