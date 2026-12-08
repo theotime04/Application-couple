@@ -45,6 +45,10 @@ Sans Supabase, le bouton **Essayer sur cet appareil** permet de tester à deux s
 
 La fonction Edge `supabase/functions/notify` envoie les notifications au partenaire : une par message, et au plus une toutes les 6 heures pour les nouveaux matchs, sans détail. Le texte affiché est neutre et sans son (voir `sw.js`). Elle se déploie avec `supabase functions deploy notify --no-verify-jwt`. Sur iPhone, il faut installer l'appli sur l'écran d'accueil avant d'activer les notifications.
 
+## Voix réaliste des histoires guidées
+
+La fonction Edge `supabase/functions/voice` produit chaque étape avec ElevenLabs et garde le fichier audio dans le stockage `voices`. Il faut un compte ElevenLabs et sa clé, à enregistrer comme secret `ELEVENLABS_API_KEY` de la fonction (jamais dans ce dépôt). Sans clé, l'appli utilise la voix du téléphone. Déploiement : `supabase functions deploy voice --no-verify-jwt`.
+
 ## Fichiers
 
 | Fichier | Rôle |

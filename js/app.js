@@ -704,12 +704,33 @@
     const me = state.me.name, other = state.partner ? state.partner.name : 'ta moitié';
     return t.replace(/\{R\}/g, story.recv === 0 ? me : other).replace(/\{G\}/g, story.recv === 0 ? other : me);
   }
+  // Voix réaliste (IA) quand elle est disponible, sinon voix du téléphone.
+  let aiVoice = null;           // null : pas encore essayé ; true : disponible ; false : indisponible
+  const voiceCache = {};        // texte -> promesse d'adresse audio
+  const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  let player = null;
+  // À appeler pendant un toucher : débloque la lecture audio pour les étapes suivantes.
+  function unlockPlayer() {
+    if (!player) { player = new Audio(); player.preload = 'auto'; }
+    try { player.src = SILENCE; const pr = player.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  }
+  function voiceUrl(text) {
+    if (session.mode !== 'remote' || aiVoice === false || localStorage.getItem('duo.novoice') === '1') return Promise.resolve(null);
+    if (!voiceCache[text]) voiceCache[text] = API.remote.voice(session, text).then((r) => {
+      if (r.url) { aiVoice = true; return r.url; }
+      if (r.error !== 'network') aiVoice = false; // pas de clé, quota atteint ou refus : voix du téléphone
+      delete voiceCache[text]; return null;
+    });
+    return voiceCache[text];
+  }
   function stopStory() {
     if (canSpeak()) speechSynthesis.cancel();
+    if (player) { try { player.pause(); } catch (e) {} player.onended = player.onerror = null; }
     if (!story) return;
     clearInterval(story.tick); story.playing = false; story.token = null;
     if (story.lock) { story.lock.release().catch(() => {}); story.lock = null; }
   }
+  const voiceKind = () => (aiVoice === true && localStorage.getItem('duo.novoice') !== '1' ? 'Voix réaliste générée par IA.' : (canSpeak() ? 'Voix de synthèse du téléphone.' : 'Sans voix : les étapes avancent seules.'));
   const countText = () => (!story.playing ? (story.i === story.s.steps.length - 1 && !story.left ? 'Fin de l\'histoire' : 'En pause') : (story.left > 0 ? `Prenez votre temps… ${story.left} s` : 'Écoutez…'));
   // Lit l'étape, laisse le temps de la vivre, puis passe à la suivante.
   function playStep() {
@@ -729,14 +750,30 @@
         if (story.i < story.s.steps.length - 1) { story.i++; playStep(); } else { story.playing = false; viewStory(); }
       }, 1000);
     };
-    if (canSpeak() && localStorage.getItem('duo.mute') !== '1') {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(storyText(step.t)); const v = pickVoice();
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'fr-FR';
-      u.rate = Number(localStorage.getItem('duo.rate') || 0.85); u.pitch = 0.95;
-      u.onend = after; u.onerror = after;
-      speechSynthesis.speak(u);
-    } else setTimeout(after, 5000); // sans voix : on laisse le temps de lire
+    const text = storyText(step.t);
+    const device = () => {
+      if (!story || story.token !== token) return;
+      if (canSpeak()) {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text); const v = pickVoice();
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'fr-FR';
+        u.rate = Number(localStorage.getItem('duo.rate') || 0.85); u.pitch = 0.95;
+        u.onend = after; u.onerror = after;
+        speechSynthesis.speak(u);
+      } else setTimeout(after, 5000); // sans voix : on laisse le temps de lire
+    };
+    if (canSpeak()) speechSynthesis.cancel();
+    if (player) { try { player.pause(); } catch (e) {} player.onended = player.onerror = null; }
+    voiceUrl(text).then((url) => {
+      if (!story || story.token !== token) return;
+      const label = document.getElementById('voicekind'); if (label) label.textContent = voiceKind();
+      if (!url || !player) return device();
+      player.onended = after; player.onerror = device;
+      player.src = url; player.playbackRate = localStorage.getItem('duo.rate') === '0.75' ? 0.9 : 1;
+      const pr = player.play(); if (pr && pr.catch) pr.catch(device);
+      // On prépare l'étape suivante pendant l'écoute, pour enchaîner sans attente.
+      const next = story.s.steps[story.i + 1]; if (next) voiceUrl(storyText(next.t));
+    });
   }
   function viewStories() {
     const me = state.me.name, other = state.partner ? state.partner.name : 'Ma moitié';
@@ -749,7 +786,7 @@
         <div class="qtext" style="font-family:var(--serif);font-size:1.3rem;margin:12px 0 6px">${esc(x.title)}</div>
         <p style="margin:0 0 6px">${esc(x.intro)}</p><p class="small muted" style="margin:0 0 12px">À prévoir : ${esc(x.needs)}.</p>
         <button class="btn" data-act="storyplay" data-id="${x.id}">Écouter</button></div>`).join('')}</div>
-      <p class="small muted center" style="margin-top:14px">${canSpeak() ? 'La voix est celle de la synthèse vocale de ton téléphone.' : "Ce navigateur n'a pas de voix : les étapes s'affichent et avancent seules."}</p>`);
+      <p class="small muted center" style="margin-top:14px">Voix réaliste générée par IA quand elle est disponible, sinon voix de synthèse du téléphone.</p>`);
   }
   function viewStory() {
     if (!story) return viewStories();
@@ -770,7 +807,8 @@
       <div class="card" style="margin-top:16px"><h3>Voix</h3>
         ${vs.length > 1 ? `<label for="voice" style="margin-top:10px">Choix de la voix</label><select id="voice" data-change="voice">${vs.map((v) => `<option value="${esc(v.name)}" ${cur && cur.name === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : ''}
         <div class="seg" style="margin-top:12px" role="group" aria-label="Vitesse"><button data-act="storyrate" data-v="0.75" class="${rate === '0.75' ? 'on' : ''}">Lente</button><button data-act="storyrate" data-v="0.85" class="${rate !== '0.75' ? 'on' : ''}">Posée</button></div>
-        <p class="small muted" style="margin:10px 0 0">Voix de synthèse du téléphone. Les voix dites « améliorées » ou « naturelles », à télécharger dans les réglages du téléphone, sont nettement plus agréables.</p></div>`);
+        ${aiVoice === true ? `<div class="seg" style="margin-top:12px" role="group" aria-label="Type de voix"><button data-act="storyvoice" data-v="ia" class="${localStorage.getItem('duo.novoice') !== '1' ? 'on' : ''}">Voix réaliste</button><button data-act="storyvoice" data-v="tel" class="${localStorage.getItem('duo.novoice') === '1' ? 'on' : ''}">Voix du téléphone</button></div>` : ''}
+        <p class="small muted" style="margin:10px 0 0"><span id="voicekind">${voiceKind()}</span>${aiVoice === true ? '' : ' Les voix dites « améliorées » ou « naturelles », à télécharger dans les réglages du téléphone, sont plus agréables.'}</p></div>`);
     window.scrollTo(0, y);
   }
 
@@ -942,11 +980,13 @@
     storyrecv(el) { storyRecv = Number(el.dataset.v); viewStories(); },
     storyplay(el) {
       const s0 = STORIES.find((x) => x.id === el.dataset.id); if (!s0) return;
+      unlockPlayer();
       story = { s: s0, i: 0, recv: storyRecv, playing: false, left: 0 }; view = 'story'; window.scrollTo(0, 0); playStep();
     },
-    storytoggle() { if (!story) return; if (story.playing) { stopStory(); viewStory(); } else playStep(); },
-    storynext() { if (story && story.i < story.s.steps.length - 1) { story.i++; playStep(); } },
-    storyprev() { if (story && story.i > 0) { story.i--; playStep(); } },
+    storytoggle() { if (!story) return; if (story.playing) { stopStory(); viewStory(); } else { unlockPlayer(); playStep(); } },
+    storynext() { if (story && story.i < story.s.steps.length - 1) { unlockPlayer(); story.i++; playStep(); } },
+    storyprev() { if (story && story.i > 0) { unlockPlayer(); story.i--; playStep(); } },
+    storyvoice(el) { if (el.dataset.v === 'ia') localStorage.removeItem('duo.novoice'); else localStorage.setItem('duo.novoice', '1'); if (story && story.playing) { unlockPlayer(); playStep(); } else viewStory(); },
     storyrate(el) { localStorage.setItem('duo.rate', el.dataset.v); if (story && story.playing) playStep(); else viewStory(); },
     openmatch(el) {
       const k = el.dataset.k; const closing = openMatch === k || openThread === k;
