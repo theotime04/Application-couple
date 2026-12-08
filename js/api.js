@@ -63,6 +63,10 @@
     // Fonction Edge « notify » : clé publique d'abonnement, puis demandes d'envoi au partenaire.
     async pushKey() { const r = await fetch(fnUrl(), { headers: { apikey: cfg.SUPABASE_KEY } }); const j = await r.json(); if (!j.publicKey) throw new Error('Notifications indisponibles'); return j.publicKey; },
     // Voix réaliste d'une étape d'histoire : renvoie l'adresse du fichier audio, ou null (voix du téléphone).
+    gameGet: (s) => rpc('game_get', { p_token: s.token }),
+    gameSet: (s, st) => rpc('game_set', { p_token: s.token, p_state: st }),
+    cardAdd: (s, level, text) => rpc('game_card_add', { p_token: s.token, p_level: level, p_text: text }),
+    cardDel: (s, id) => rpc('game_card_del', { p_token: s.token, p_id: id }),
     async voice(s, text) {
       try {
         const r = await fetch(fnUrl('voice'), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_KEY }, body: JSON.stringify({ token: s.token, text }) });
@@ -133,6 +137,11 @@
     async postMessage(s, key, body) { const d = db(); metaOf(d, key).msgs.push({ a: s.token, body, at: new Date().toISOString() }); writeJSON(LOCAL_KEY, d); },
     async deleteMe() { localStorage.removeItem(LOCAL_KEY); },
     notify() { return Promise.resolve(); },
+    async gameGet(s) { const g = readJSON('duo.game', {}); const cards = readJSON('duo.gamecards', []);
+      return { role: s.token + 1, state: g, cards: cards.map((c) => ({ id: c.id, level: c.level, text: c.text, mine: c.author === s.token })) }; },
+    async gameSet(s, st) { writeJSON('duo.game', st); },
+    async cardAdd(s, level, text) { const cards = readJSON('duo.gamecards', []); cards.push({ id: 'g' + Date.now(), level, text, author: s.token }); writeJSON('duo.gamecards', cards); },
+    async cardDel(s, id) { writeJSON('duo.gamecards', readJSON('duo.gamecards', []).filter((c) => c.id !== id)); },
     async setConfig(s, config) { const d = db(); d.config = Object.assign({}, config, { by: d.names[s.token], at: new Date().toISOString() }); writeJSON(LOCAL_KEY, d); }
   };
 

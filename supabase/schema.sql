@@ -658,3 +658,72 @@ end $$;
 revoke all on function voice_gate(uuid, int) from public, anon, authenticated;
 grant execute on function voice_gate(uuid, int) to service_role;
 grant all on voice_usage to service_role;
+
+-- ============================================================
+-- Version 7 : jeu de cartes (partie en cours et cartes secrètes).
+-- ============================================================
+create table if not exists game_state (
+  couple_id uuid primary key references couples(id) on delete cascade,
+  state jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create table if not exists game_cards (
+  id uuid primary key default gen_random_uuid(),
+  couple_id uuid not null references couples(id) on delete cascade,
+  author_id uuid not null references members(id) on delete cascade,
+  level smallint not null check (level between 1 and 4),
+  text text not null,
+  created_at timestamptz not null default now()
+);
+alter table game_state enable row level security;
+alter table game_cards enable row level security;
+revoke all on game_state, game_cards from anon, authenticated;
+
+-- Partie en cours, mon rôle, et les cartes ajoutées par le couple (« mine » : écrite par moi).
+create or replace function game_get(p_token uuid)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  return json_build_object(
+    'role', me.role,
+    'state', coalesce((select state from game_state where couple_id = me.couple_id), '{}'::jsonb),
+    'cards', coalesce((select json_agg(json_build_object('id', c.id, 'level', c.level, 'text', c.text, 'mine', c.author_id = me.id) order by c.created_at)
+                       from game_cards c where c.couple_id = me.couple_id), '[]'::json));
+end $$;
+
+create or replace function game_set(p_token uuid, p_state jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  if p_state is null or octet_length(p_state::text) > 20000 then raise exception 'Partie invalide'; end if;
+  insert into game_state (couple_id, state, updated_at) values (me.couple_id, p_state, now())
+  on conflict (couple_id) do update set state = excluded.state, updated_at = now();
+end $$;
+
+create or replace function game_card_add(p_token uuid, p_level int, p_text text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare me members; new_id uuid;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  if coalesce(trim(p_text), '') = '' then raise exception 'Carte vide'; end if;
+  if p_level not between 1 and 4 then raise exception 'Niveau inconnu'; end if;
+  if (select count(*) from game_cards where author_id = me.id) >= 60 then raise exception 'Limite de cartes atteinte'; end if;
+  insert into game_cards (couple_id, author_id, level, text) values (me.couple_id, me.id, p_level, left(trim(p_text), 240)) returning id into new_id;
+  return new_id;
+end $$;
+
+create or replace function game_card_del(p_token uuid, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare me members;
+begin
+  me := _member(p_token);
+  if me.id is null then raise exception 'Session inconnue'; end if;
+  delete from game_cards where id = p_id and author_id = me.id;
+end $$;
+
+grant execute on function game_get(uuid), game_set(uuid, jsonb), game_card_add(uuid, int, text), game_card_del(uuid, uuid) to anon, authenticated;

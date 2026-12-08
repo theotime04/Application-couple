@@ -308,16 +308,18 @@
     deck: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 9h6M9 13h4"/></svg>',
     matches: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z"/></svg>',
     progress: '<svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>',
+    games: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="11" height="15" rx="2.5" transform="rotate(-8 9.5 12.5)"/><rect x="10" y="4" width="11" height="15" rx="2.5" transform="rotate(8 15.5 11.5)"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'
   };
   function shell(inner) {
     const n = unseenCount();
-    const tab = (id, label) => `<button data-act="tab" data-v="${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}>${ICONS[id]}${label}${id === 'matches' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
+    const on = (id) => view === id || (id === 'games' && ['cards', 'mycards', 'stories', 'story'].includes(view)) || (id === 'settings' && ['progress', 'answers', 'config', 'explain'].includes(view));
+    const tab = (id, label) => `<button data-act="tab" data-v="${id}" class="${on(id) ? 'on' : ''}" ${on(id) ? 'aria-current="page"' : ''}>${ICONS[id]}${label}${id === 'matches' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
     return `
       <header class="topbar"><div class="brand">Entre <i>nous</i>${window.DUO_PROFIL ? ` <span class="tag plain" style="font-family:var(--sans)">profil ${esc(window.DUO_PROFIL)}</span>` : ''}</div>
         ${view === 'deck' ? '' : `<div class="small muted">${esc(state.me.name)}${state.partner ? ' & ' + esc(state.partner.name) : ''}</div>`}</header>
       <main class="page with-tabs">${inner}</main>
-      <nav class="tabs" aria-label="Navigation"><div>${tab('deck', 'Questions')}${tab('matches', 'Matchs')}${tab('progress', 'Progression')}${tab('settings', 'Réglages')}</div></nav>`;
+      <nav class="tabs" aria-label="Navigation"><div>${tab('deck', 'Questions')}${tab('matches', 'Matchs')}${tab('games', 'Jeux')}${tab('settings', 'Réglages')}</div></nav>`;
   }
 
   function installHTML(dismissible) {
@@ -595,7 +597,6 @@
         <div class="duo"><button class="btn" data-act="tonight" data-v="q">${t ? 'Autre idée du quotidien' : 'Quotidien'}</button><button class="btn ghost" data-act="tonight" data-v="i">${t ? 'Autre idée intime' : 'Intime'}</button></div></div>`;
       inner += sec('Messages récents', unread) + sec('Épinglés par vous deux', both) + sec('Envies partagées', strong) + sec('À explorer ensemble', explore, "Au moins l'un de vous est curieux, sans être encore sûr.") + sec('Vos souvenirs', done, 'Les envies que vous avez réalisées.');
     }
-    inner += `<button class="daycard storycard" data-act="tab" data-v="stories"><span class="small">Histoires guidées</span><span class="dq">Une voix vous dit quoi faire, étape par étape.</span></button>`;
     app.innerHTML = shell(inner);
     setPrefs({ seen: state.matches.map((m) => m.q) });
   }
@@ -615,7 +616,7 @@
         <div class="small">${c.kind === 'i' ? 'Intime ' + c.level : esc(c.label)}</div><div class="small muted">${a} / ${n}</div></div>`;
     }).join('') + '</div>';
     const next = max < 4 ? `<p class="small muted" style="margin-top:14px">Encore ${Math.max(0, UNLOCK - answeredIn('i' + max))} réponse(s) dans « ${CATS['i' + max].label} » pour ouvrir « ${CATS['i' + (max + 1)].label} ».</p>` : '';
-    app.innerHTML = shell(`<h1>Progression</h1>
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="settings">← Réglages</button><h1>Progression</h1>
       <div class="duo" style="margin-top:18px">
         <div class="card"><div class="bignum">${done}</div><div class="small muted">réponse${done > 1 ? 's' : ''} sur ${total}</div></div>
         <div class="card rose"><div class="bignum">${state.matches.length}</div><div class="small">match${state.matches.length > 1 ? 's' : ''}${strong ? `, dont ${strong} où vous dites oui tous les deux` : ''}</div></div>
@@ -647,6 +648,7 @@
     const customs = (state.custom || []).filter((c) => c.mine);
     app.innerHTML = shell(`<h1>Réglages</h1>
       <div class="stack" style="margin-top:18px">
+        <button class="btn ghost" data-act="tab" data-v="progress">Voir ma progression et mes réponses</button>
         <div class="card"><h3>Notre situation</h3>
           <ul class="cfglist">${configSummary(state.config).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
           ${state.config && state.config.by ? `<p class="small muted" style="margin:0 0 10px">Dernière modification : ${esc(state.config.by)}. Vous voyez tous les deux la même situation.</p>` : ''}
@@ -690,6 +692,134 @@
       <p class="muted small" style="margin:6px 0 16px">${forced ? "Avant de continuer, dites-nous où vous en êtes : les questions s'y adaptent." : "Chacun de vous peut la modifier ; l'autre en est informé."} Les questions qui ne vous concernent plus disparaissent, vos réponses sont conservées.</p>
       <form class="stack" data-form="config">${configFields(state.config)}<button class="btn" type="submit">Enregistrer</button></form>`;
     app.innerHTML = forced ? `<main class="page">${inner}</main>` : shell(inner);
+  }
+
+  /* ---------- jeux ---------- */
+  function viewGames() {
+    app.innerHTML = shell(`<h1>Jeux</h1>
+      <p class="muted small" style="margin:6px 0 16px">À jouer à deux, quand vous avez du temps devant vous.</p>
+      <div class="stack">
+        <button class="card gamecard" data-act="tab" data-v="cards" style="background:${st('i3').card}"><h3>Cartes coquines</h3>
+          <p>100 gages et défis sur quatre niveaux. Celui ou celle qui tire la carte reçoit.</p></button>
+        <button class="card gamecard" data-act="tab" data-v="stories" style="background:${st('i2').card}"><h3>Histoires guidées</h3>
+          <p>Une voix vous dit quoi faire, étape par étape.</p></button>
+      </div>`);
+  }
+
+  /* Cartes coquines. La partie (G) est partagée par le couple ; en mode « deux téléphones », chacun la suit sur le sien. */
+  const CARDS = window.CARDS || [], PENALTIES = window.PENALTIES || [];
+  const LEVELS = { 1: 'Doux', 2: 'Sensuel', 3: 'Épicé', 4: 'Très osé' };
+  let G = null, gameCards = [], myRole = 1, gamePoll = null, gameTick = null, gameSetup = null, gameBusy = false;
+  const roleName = (r) => (r === myRole ? state.me.name : (state.partner ? state.partner.name : 'Ta moitié'));
+  const other = (r) => (r === 1 ? 2 : 1);
+  function cardText(t, r) {
+    const g = other(r); const fem = (G.sex || {})[r] === 'f', gfem = (G.sex || {})[g] === 'f';
+    return t.replace(/\{R\}/g, roleName(r)).replace(/\{G\}/g, roleName(g))
+      .replace(/\{il\}/g, fem ? 'elle' : 'il').replace(/\{le\}/g, fem ? 'la' : 'le').replace(/\{dlui\}/g, fem ? "d'elle" : 'de lui')
+      .replace(/\{lui\}/g, fem ? 'elle' : 'lui').replace(/\{e\}/g, fem ? 'e' : '').replace(/\{Gil\}/g, gfem ? 'elle' : 'il');
+  }
+  const findCard = (id) => CARDS.find((c) => c.id === id) || (gameCards.find((c) => 'p:' + c.id === id) ? (() => { const c = gameCards.find((x) => 'p:' + x.id === id); return { id, level: c.level, text: c.text, detail: 'Une carte écrite par ' + roleName(other(G.turn)) + '.', d: 0, custom: true }; })() : null);
+  // Cartes que peut tirer la personne dont c'est le tour, au niveau choisi.
+  function cardPool() {
+    const r = G.turn; const sex = (G.sex || {})[r]; const drawn = new Set(G.drawn || []);
+    const base = CARDS.filter((c) => c.level === G.lvl && !drawn.has(c.id) && (!c.sex || c.sex === sex) && (!c.toy || G.toy)).map((c) => c.id);
+    // Cartes secrètes : seulement celles écrites par l'autre.
+    const mineIsDrawer = r === myRole;
+    const secret = gameCards.filter((c) => c.level === G.lvl && c.mine !== mineIsDrawer && !drawn.has('p:' + c.id)).map((c) => 'p:' + c.id);
+    return base.concat(secret);
+  }
+  async function gameLoad() {
+    const r = await api().gameGet(session); myRole = r.role; gameCards = r.cards || []; G = r.state && r.state.on ? r.state : null;
+  }
+  async function gameSave() { G.v = (G.v || 0) + 1; await api().gameSet(session, G); }
+  const myTurn = () => !G || G.mode !== 'duo' || G.turn === myRole;
+  function stopGameTimers() { clearInterval(gamePoll); clearInterval(gameTick); gamePoll = gameTick = null; }
+  function beep() {
+    try { const C = window.AudioContext || window.webkitAudioContext; const a = new C(); const o = a.createOscillator(); const g = a.createGain();
+      o.frequency.value = 660; g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.12, a.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.9);
+      o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 1); } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(200);
+  }
+  const fmtTime = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  function timerLabel(c) {
+    if (!c || !c.d) return '';
+    const left = G.tEnd ? Math.ceil((G.tEnd - Date.now()) / 1000) : null;
+    if (left == null) return `<button class="btn ghost" data-act="gametimer">Lancer le minuteur (${fmtTime(c.d)})</button>`;
+    return `<div class="timer ${left <= 0 ? 'over' : ''}" id="gtimer">${left > 0 ? fmtTime(left) : 'Temps écoulé'}</div>`;
+  }
+  function viewCards() {
+    stopGameTimers();
+    if (!G) return viewCardsSetup();
+    const drawer = G.turn; const c = G.card ? findCard(G.card) : null; const mine = myTurn(); const pool = cardPool();
+    const lv = `<div class="lvls" role="group" aria-label="Niveau">${[1, 2, 3, 4].map((n) => `<button data-act="gamelvl" data-v="${n}" class="${G.lvl === n ? 'on' : ''}" aria-pressed="${G.lvl === n}">${LEVELS[n]}</button>`).join('')}</div>`;
+    let body;
+    if (!c) {
+      body = `<p class="center" style="margin:14px 0 10px">${G.mode === 'duo' && !mine ? `C'est à <b>${esc(roleName(drawer))}</b> de tirer une carte, sur son téléphone.` : `À <b>${esc(roleName(drawer))}</b> de tirer une carte.`}</p>
+        ${pool.length ? `<button class="pcard back" data-act="gamedraw" ${mine ? '' : 'disabled'} aria-label="Tirer une carte"><span class="pcard-rings"><i></i><i></i></span><span class="small">${mine ? 'Touche pour retourner' : 'En attente…'}</span></button>`
+          : `<div class="empty">Plus de carte à ce niveau pour ${esc(roleName(drawer))}. Changez de niveau, ou remélangez le paquet.</div><div class="stack"><button class="btn" data-act="gamenext" ${mine ? '' : 'disabled'}>Passer la main à ${esc(roleName(other(drawer)))}</button><button class="btn ghost" data-act="gameshuffle">Remélanger le paquet</button></div>`}`;
+    } else if (G.pen != null) {
+      body = `<p class="center" style="margin:14px 0 10px"><b>${esc(roleName(drawer))}</b> a passé son tour. Son gage :</p>
+        <div class="pcard face flipin" style="background:${st('co').card}"><div><span class="tag plain">Gage</span></div><div class="pcard-text">${esc(cardText(PENALTIES[G.pen % PENALTIES.length], drawer))}</div><div></div></div>
+        <button class="btn" data-act="gamenext" ${mine ? '' : 'disabled'} style="margin-top:14px">Gage fait, à ${esc(roleName(other(drawer)))}</button>`;
+    } else {
+      body = `<p class="center" style="margin:14px 0 10px"><b>${esc(roleName(drawer))}</b> a tiré :</p>
+        <div class="pcard face flipin" style="background:${st('i' + c.level).card}">
+          <div>${tagHTML({ cat: 'i' + c.level })}${c.dare ? ' <span class="tag plain">Défi</span>' : ''}${c.custom ? ' <span class="tag mine">Carte secrète</span>' : ''}</div>
+          <div><div class="pcard-text">${esc(cardText(c.text, drawer))}</div>${c.detail ? `<div class="qdetail">${esc(cardText(c.detail, drawer))}</div>` : ''}</div>
+          <div>${timerLabel(c)}</div>
+        </div>
+        <div class="duo" style="margin-top:14px"><button class="btn" data-act="gamenext" ${mine ? '' : 'disabled'}>C'est fait</button><button class="btn ghost" data-act="gamepass" ${mine ? '' : 'disabled'}>Je passe</button></div>
+        <p class="small muted center" style="margin-top:8px">${mine ? 'Passer coûte un petit gage, tiré au hasard.' : `C'est ${esc(roleName(drawer))} qui valide sur son téléphone.`}</p>`;
+    }
+    const y = window.scrollY;
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="games">← Jeux</button>
+      <div class="rowline"><h1>Cartes coquines</h1>${G.lvl < 4 ? '<button class="btn hot" data-act="gamelvl" data-v="up">Plus chaud</button>' : ''}</div>
+      ${lv}${body}
+      <div class="stack" style="margin-top:26px">
+        <button class="btn quiet" data-act="tab" data-v="mycards">Mes cartes secrètes</button>
+        <button class="btn quiet" data-act="gameend">Terminer la partie</button>
+      </div>`);
+    window.scrollTo(0, y);
+    // Minuteur en cours : mise à jour chaque seconde, petit son à la fin.
+    if (c && G.tEnd && G.tEnd > Date.now()) gameTick = setInterval(() => {
+      const el = document.getElementById('gtimer'); const left = Math.ceil((G.tEnd - Date.now()) / 1000);
+      if (!el) return clearInterval(gameTick);
+      if (left > 0) el.textContent = fmtTime(left); else { clearInterval(gameTick); el.textContent = 'Temps écoulé'; el.classList.add('over'); beep(); }
+    }, 500);
+    // Deux téléphones : on suit la partie de l'autre.
+    if (G.mode === 'duo' && session.mode === 'remote') gamePoll = setInterval(async () => {
+      if (view !== 'cards' || document.hidden || gameBusy) return;
+      const before = G ? G.v : -1;
+      try { await gameLoad(); } catch (e) { return; }
+      if (!G || G.v !== before) viewCards();
+    }, 2500);
+  }
+  function viewCardsSetup() {
+    const s0 = gameSetup || (gameSetup = { mode: 'solo', sex: { 1: 'm', 2: 'f' }, toy: false, lvl: 1 });
+    const seg = (act, items, cur) => `<div class="seg" role="group">${items.map((it) => `<button data-act="${act}" data-v="${it[0]}" class="${String(cur) === String(it[0]) ? 'on' : ''}">${it[1]}</button>`).join('')}</div>`;
+    const who = (r) => `<div><label>${esc(roleName(r))}</label>${seg('gsex' + r, [['f', 'Une femme'], ['m', 'Un homme']], s0.sex[r])}</div>`;
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="games">← Jeux</button><h1>Cartes coquines</h1>
+      <p class="muted small" style="margin:6px 0 16px">Chacun tire une carte à son tour. Celui ou celle qui tire <b>reçoit</b> ce que dit la carte. Vous montez d'un niveau quand vous voulez, et passer une carte coûte un petit gage.</p>
+      <div class="stack">
+        <div class="card"><h3>Comment jouez-vous ?</h3><div style="margin-top:12px">${seg('gmode', [['solo', 'Un téléphone'], ['duo', 'Chacun le sien']], s0.mode)}</div>
+          <p class="small muted" style="margin:10px 0 0">${s0.mode === 'duo' ? "La carte tirée par l'un s'affiche aussi chez l'autre." : 'Vous vous passez le téléphone.'}</p></div>
+        <div class="card"><h3>Qui êtes-vous ?</h3><p class="small muted" style="margin:6px 0 12px">Certaines cartes ne conviennent qu'à elle ou qu'à lui.</p><div class="stack">${who(myRole)}${who(other(myRole))}</div></div>
+        <div class="card"><h3>Niveau de départ</h3><div class="lvls" style="margin-top:12px">${[1, 2, 3, 4].map((n) => `<button data-act="gstartlvl" data-v="${n}" class="${s0.lvl === n ? 'on' : ''}">${LEVELS[n]}</button>`).join('')}</div></div>
+        <div class="card"><h3>Matériel</h3><p class="small muted" style="margin:6px 0 12px">À portée de main : un foulard, des glaçons, de l'huile ou une crème. Quatre cartes demandent en plus un jouet intime.</p>
+          ${seg('gtoy', [['0', 'Sans jouet'], ['1', 'Avec un jouet']], s0.toy ? '1' : '0')}</div>
+        <button class="btn" data-act="gamestart">Commencer la partie</button>
+        <button class="btn quiet" data-act="tab" data-v="mycards">Mes cartes secrètes</button>
+      </div>`);
+  }
+  function viewMyCards() {
+    const mine = gameCards.filter((c) => c.mine);
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="cards">← Cartes coquines</button><h1>Mes cartes secrètes</h1>
+      <p class="muted small" style="margin:6px 0 16px">Écris une carte : ta moitié la découvrira seulement en la tirant. Elle recevra ce que tu écris, alors adresse-toi à elle : « Je t'embrasse… ».</p>
+      <form class="stack card" data-form="addcard">
+        <div><label for="ct">Ta carte</label><input id="ct" name="text" type="text" maxlength="240" placeholder="Ex. : Je te masse le dos pendant cinq minutes" required></div>
+        <div><label for="cl">Niveau</label><select id="cl" name="level">${[1, 2, 3, 4].map((n) => `<option value="${n}">${LEVELS[n]}</option>`).join('')}</select></div>
+        <button class="btn ghost" type="submit">Glisser dans le paquet</button></form>
+      ${mine.length ? `<div class="card" style="margin-top:14px"><h3>Tes cartes dans le paquet</h3><ul class="list">${mine.map((c) => `<li class="rowline"><span>${esc(c.text)} <span class="small muted">· ${LEVELS[c.level]}</span></span><button class="linkbtn" data-act="delcard" data-id="${esc(c.id)}">Retirer</button></li>`).join('')}</ul></div>` : ''}`);
   }
 
   /* ---------- histoires guidées ---------- */
@@ -777,7 +907,7 @@
   }
   function viewStories() {
     const me = state.me.name, other = state.partner ? state.partner.name : 'Ma moitié';
-    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="matches">← Matchs</button><h1>Histoires guidées</h1>
+    app.innerHTML = shell(`<button class="linkbtn" data-act="tab" data-v="games">← Jeux</button><h1>Histoires guidées</h1>
       <p class="muted small" style="margin:6px 0 14px">Posez le téléphone près de vous et montez le son. Une voix lit chaque étape, puis vous laisse le temps de la vivre. Un mot arrête tout : « pause ».</p>
       <div class="card"><h3>Qui se laisse faire ce soir ?</h3>
         <div class="seg" style="margin-top:12px" role="group" aria-label="Qui reçoit"><button data-act="storyrecv" data-v="1" class="${storyRecv === 1 ? 'on' : ''}">${esc(other)}</button><button data-act="storyrecv" data-v="0" class="${storyRecv === 0 ? 'on' : ''}">${esc(me)}</button></div></div>
@@ -864,7 +994,7 @@
       return viewLanding();
     }
     if (state && !state.config && view !== 'share') return viewConfig();
-    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, config: viewConfig, stories: viewStories, story: viewStory, share: viewShare }[view] || viewDeck)();
+    ({ deck: viewDeck, matches: viewMatches, progress: viewProgress, answers: viewAnswers, settings: viewSettings, explain: viewExplain, addq: viewAddq, config: viewConfig, stories: viewStories, story: viewStory, games: viewGames, cards: viewCards, mycards: viewMyCards, share: viewShare }[view] || viewDeck)();
   }
 
   async function enter(s, firstView) {
@@ -888,6 +1018,11 @@
     go(el) { view = el.dataset.v; render(); },
     async tab(el) {
       if (story) { stopStory(); story = null; }
+      stopGameTimers();
+      if (el.dataset.v === 'cards' || el.dataset.v === 'mycards') { // le jeu a ses propres données
+        try { await gameLoad(); } catch (e) { return toast(e.message || 'Connexion impossible'); }
+        view = el.dataset.v; editing = null; return render();
+      }
       if (el.dataset.v !== 'matches' || view !== 'matches') recent = new Set();
       view = el.dataset.v; editing = null; confirmOut = false; confirmDel = false; render();
       try { await refresh(); if (view !== 'deck') render(); } catch (e) {}
@@ -977,6 +1112,31 @@
       } catch (e) {}
       localStorage.removeItem('duo.push'); render(); toast('Notifications désactivées');
     },
+    gmode(el) { gameSetup.mode = el.dataset.v; viewCardsSetup(); },
+    gsex1(el) { gameSetup.sex[1] = el.dataset.v; viewCardsSetup(); },
+    gsex2(el) { gameSetup.sex[2] = el.dataset.v; viewCardsSetup(); },
+    gtoy(el) { gameSetup.toy = el.dataset.v === '1'; viewCardsSetup(); },
+    gstartlvl(el) { gameSetup.lvl = Number(el.dataset.v); viewCardsSetup(); },
+    async gamestart() {
+      const s0 = gameSetup; if (s0.mode === 'duo' && session.mode !== 'remote') s0.mode = 'solo';
+      G = { on: true, mode: s0.mode, sex: s0.sex, toy: s0.toy, lvl: s0.lvl, turn: myRole, card: null, pen: null, drawn: [], tEnd: null, v: 0 };
+      await gameSave(); viewCards();
+    },
+    async gamedraw() {
+      if (!G || !myTurn() || gameBusy) return; gameBusy = true;
+      try {
+        const pool = cardPool(); if (!pool.length) return viewCards();
+        G.card = pool[Math.floor(Math.random() * pool.length)]; G.drawn = (G.drawn || []).concat(G.card); G.pen = null; G.tEnd = null;
+        viewCards(); await gameSave();
+      } finally { gameBusy = false; }
+    },
+    async gamenext() { if (!G || !myTurn()) return; G.card = null; G.pen = null; G.tEnd = null; G.turn = other(G.turn); viewCards(); await gameSave(); },
+    async gamepass() { if (!G || !myTurn()) return; G.pen = Math.floor(Math.random() * PENALTIES.length); G.tEnd = null; viewCards(); await gameSave(); },
+    async gametimer() { const c = G && G.card && findCard(G.card); if (!c || !c.d) return; G.tEnd = Date.now() + c.d * 1000; viewCards(); await gameSave(); },
+    async gamelvl(el) { if (!G) return; G.lvl = el.dataset.v === 'up' ? Math.min(4, G.lvl + 1) : Number(el.dataset.v); viewCards(); await gameSave(); if (el.dataset.v === 'up') toast('Niveau ' + LEVELS[G.lvl].toLowerCase()); },
+    async gameshuffle() { if (!G) return; G.drawn = []; viewCards(); await gameSave(); toast('Paquet remélangé'); },
+    async gameend() { if (!G) return; stopGameTimers(); G = { on: false, v: (G.v || 0) + 1 }; await api().gameSet(session, G); G = null; gameSetup = null; viewCards(); },
+    async delcard(el) { await api().cardDel(session, el.dataset.id); await gameLoad(); viewMyCards(); toast('Carte retirée'); },
     storyrecv(el) { storyRecv = Number(el.dataset.v); viewStories(); },
     storyplay(el) {
       const s0 = STORIES.find((x) => x.id === el.dataset.id); if (!s0) return;
@@ -1125,6 +1285,9 @@
       const key = f.key.value; await api().postMessage(session, key, f.body.value.trim());
       api().notify(session, 'message', key);
       await refresh(); openThread = key; openMatch = key; const y = window.scrollY; viewMatches(); window.scrollTo(0, y);
+    },
+    async addcard(f) {
+      await api().cardAdd(session, Number(f.level.value), f.text.value.trim()); await gameLoad(); viewMyCards(); toast('Carte glissée dans le paquet');
     },
     async restore(f) {
       const m = f.link.value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
