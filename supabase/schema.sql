@@ -627,3 +627,34 @@ select a, b from (values ('so37','so38'),('ma37','ma38'),('co32','co33'),('co35'
 union all
 select b, a from (values ('so37','so38'),('ma37','ma38'),('co32','co33'),('co35','co36'),('co39','co40'),('co45','co46'),('co52','co53'),('en25','en26'),('en39','en40'),('i129','i130'),('i132','i133'),('i135','i136'),('i139','i140'),('i142','i143'),('i150','i151'),('i233','i234'),('i236','i237'),('i240','i241'),('i243','i244'),('i246','i247'),('i250','i251'),('i254','i255'),('i333','i334'),('i336','i337'),('i340','i341'),('i344','i345'),('i348','i349'),('i353','i354'),('i356','i357'),('i430','i431'),('i432','i433'),('i434','i435'),('i437','i438'),('i440','i441'),('i443','i444'),('i448','i449'),('i452','i453')) v(a, b)
 on conflict (qid) do update set other = excluded.other;
+
+-- ============================================================
+-- Version 6 : voix réaliste pour les histoires guidées.
+-- Les fichiers audio sont gardés dans le stockage « voices ».
+-- ============================================================
+insert into storage.buckets (id, name, public) values ('voices', 'voices', true) on conflict (id) do nothing;
+
+create table if not exists voice_usage (
+  couple_id uuid not null references couples(id) on delete cascade,
+  month date not null,
+  chars int not null default 0,
+  primary key (couple_id, month)
+);
+alter table voice_usage enable row level security;
+revoke all on voice_usage from anon, authenticated;
+
+-- Autorise la production d'une étape : session valide, et au plus 30 000 caractères par couple et par mois.
+create or replace function voice_gate(p_token uuid, p_chars int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare me members; total int;
+begin
+  me := _member(p_token);
+  if me.id is null or p_chars is null or p_chars < 1 or p_chars > 700 then return false; end if;
+  insert into voice_usage (couple_id, month, chars) values (me.couple_id, date_trunc('month', now())::date, p_chars)
+  on conflict (couple_id, month) do update set chars = voice_usage.chars + excluded.chars
+  returning chars into total;
+  return total <= 30000;
+end $$;
+revoke all on function voice_gate(uuid, int) from public, anon, authenticated;
+grant execute on function voice_gate(uuid, int) to service_role;
+grant all on voice_usage to service_role;

@@ -44,7 +44,7 @@
     return text ? JSON.parse(text) : null;
   }
 
-  const fnUrl = () => cfg.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/notify';
+  const fnUrl = (name) => cfg.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/' + (name || 'notify');
   const remote = {
     createCouple: (name, welcome, config) => rpc('create_couple', { p_name: name, p_welcome: welcome, p_config: config || null }),
     setConfig: (s, config) => rpc('set_config', { p_token: s.token, p_config: config }),
@@ -62,6 +62,13 @@
     deletePushSub: (s, endpoint) => rpc('delete_push_sub', { p_token: s.token, p_endpoint: endpoint }),
     // Fonction Edge « notify » : clé publique d'abonnement, puis demandes d'envoi au partenaire.
     async pushKey() { const r = await fetch(fnUrl(), { headers: { apikey: cfg.SUPABASE_KEY } }); const j = await r.json(); if (!j.publicKey) throw new Error('Notifications indisponibles'); return j.publicKey; },
+    // Voix réaliste d'une étape d'histoire : renvoie l'adresse du fichier audio, ou null (voix du téléphone).
+    async voice(s, text) {
+      try {
+        const r = await fetch(fnUrl('voice'), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_KEY }, body: JSON.stringify({ token: s.token, text }) });
+        const j = await r.json(); return j.url ? { url: j.url } : { error: j.error || 'server' };
+      } catch (e) { return { error: 'network' }; }
+    },
     notify(s, kind, key) {
       return fetch(fnUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_KEY }, body: JSON.stringify({ token: s.token, kind, key }) }).catch(() => {});
     }
