@@ -1,5 +1,5 @@
 /* Réseau d'abord, cache en secours : l'appli reste à jour et s'ouvre hors ligne. */
-const CACHE = 'entre-nous-v18';
+const CACHE = 'entre-nous-v19';
 const SHELL = ['./', 'index.html', 'css/style.css', 'config.js', 'js/questions.js', 'js/stories.js', 'js/cards.js', 'js/api.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -9,7 +9,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    // « no-cache » : on redemande toujours au site s'il y a du nouveau, sans attendre la mémoire du navigateur.
+    fetch(e.request.url, { cache: 'no-cache' }).then((res) => {
       const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
   );
