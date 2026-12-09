@@ -680,6 +680,7 @@
 
         ${installHTML(false)}
         <button class="btn ghost" data-act="tab" data-v="explain">Revoir la page d'explication</button>
+        <button class="btn ghost" data-act="update">Mettre à jour l'appli</button>
         <button class="btn danger" data-act="delme">${confirmDel ? 'Confirmer : tout effacer définitivement' : 'Supprimer mes réponses et quitter l\'espace'}</button>
         ${confirmDel ? '<p class="small muted center">Tes réponses, tes mots, tes questions et vos discussions seront effacés. Cette action est irréversible.</p>' : ''}
         <button class="btn danger" data-act="logout">${confirmOut ? 'Confirmer : quitter cet espace sur cet appareil' : (local ? "Terminer l'essai" : 'Se déconnecter de cet appareil')}</button>
@@ -1137,6 +1138,13 @@
     async gameshuffle() { if (!G) return; G.drawn = []; viewCards(); await gameSave(); toast('Paquet remélangé'); },
     async gameend() { if (!G) return; stopGameTimers(); G = { on: false, v: (G.v || 0) + 1 }; await api().gameSet(session, G); G = null; gameSetup = null; viewCards(); },
     async delcard(el) { await api().cardDel(session, el.dataset.id); await gameLoad(); viewMyCards(); toast('Carte retirée'); },
+    // Vide la mémoire de l'appli sur ce téléphone et recharge la dernière version (les réponses ne sont pas touchées).
+    async update() {
+      toast('Mise à jour…');
+      try { if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); } } catch (e) {}
+      try { if (navigator.serviceWorker) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.update().catch(() => {}))); } } catch (e) {}
+      location.replace(location.pathname + '?maj=' + Date.now());
+    },
     storyrecv(el) { storyRecv = Number(el.dataset.v); viewStories(); },
     storyplay(el) {
       const s0 = STORIES.find((x) => x.id === el.dataset.id); if (!s0) return;
@@ -1350,6 +1358,8 @@
   else start();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {}));
   }
 })();
